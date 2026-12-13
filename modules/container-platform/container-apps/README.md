@@ -54,6 +54,30 @@ Set these in **GitHub → Settings → Environments → `<env>` → Environment 
 
 ---
 
+## Prerequisite: allow the deployment identity to assign roles
+
+Each Container App gets a managed identity, and [containerApp.bicep](containerApp.bicep) grants it **AcrPull** on the deployed registry (and **Key Vault Secrets User** on the deployed Key Vault when the app reads Key Vault secrets). Creating these role assignments needs `Microsoft.Authorization/roleAssignments/write`, which **Contributor does not include**. Without it, every Container App entry fails at What-If with:
+
+```text
+Authorization failed for template resource '<guid>' of type 'Microsoft.Authorization/roleAssignments'.
+The client '***' with object id '<object id>' does not have permission to perform action
+'Microsoft.Authorization/roleAssignments/write' at scope '.../registries/<registry>/...'
+```
+
+**Fix in the Azure portal** (once per subscription), for the app registration used by the workflow's OIDC login (`AZURE_CLIENT_ID`; here **BIFROST-Github-Actions**):
+
+1. Open **Subscriptions** → your subscription → **Access control (IAM)** → **+ Add** → **Add role assignment**.
+2. **Role** tab → **Privileged administrator roles** → **Role Based Access Control Administrator** → **Next**.
+3. **Members** tab → **User, group, or service principal** → **+ Select members** → search **BIFROST-Github-Actions** → **Select** → **Next**.
+4. **Conditions** tab → **Allow user to only assign selected roles to selected principals (fewer privileges)** → **Select roles and principals** → **Constrain roles and principal types**:
+   - **Roles:** `AcrPull`, `Key Vault Secrets User`
+   - **Principal types:** `Service principals`
+
+   Don't choose **Constrain roles and principals**: the app identities don't exist until the deployment creates them, so they cannot be picked in advance.
+5. **Review + assign**. Wait about 5–10 minutes for it to apply, then start a new run.
+
+---
+
 ## 1. containerAppsEnvironment.bicep — parameters
 
 "Source" says where the workflow takes the value from. `input.json` sources are the naming tokens; every other value is a GitHub Environment variable.
