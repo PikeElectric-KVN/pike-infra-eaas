@@ -224,7 +224,8 @@ output deployedResourceId string = containerApp.id
 output deployedResourceName string = containerApp.name
 output fqdn string = containerApp.properties.configuration.?ingress.?fqdn ?? ''
 output latestRevisionName string = containerApp.properties.latestRevisionName
-output principalId string = containerApp.identity.?principalId ?? ''
+// identity is absent from the resource when its type is None, so it must be safe-dereferenced too.
+output principalId string = containerApp.?identity.?principalId ?? ''
 output userAssignedIdentityId string = createdIdentityId
 output userAssignedIdentityPrincipalId string = createIdentity ? createdIdentity!.properties.principalId : ''
 output userAssignedIdentityClientId string = createIdentity ? createdIdentity!.properties.clientId : ''

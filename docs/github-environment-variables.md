@@ -215,7 +215,7 @@ Every resource now gets the same tags (`RESOURCE_TAGS` plus `env` and `workload`
 | `BACKUP_MONTHLY_RETENTION_MONTHS` | *not set* | no | Default `0` |
 | `BACKUP_YEARLY_RETENTION_YEARS` | *not set* | no | Default `0` |
 | `BACKUP_CROSS_REGION_RESTORE` | *not set* | no | Default `Disabled`; `Enabled` needs `GeoRedundant` |
-| `BACKUP_SOFT_DELETE_STATE` | *not set* | no | Default `Enabled` |
+| `BACKUP_SOFT_DELETE_STATE` | *not set* | no | Default and only value `AlwaysON` (required by the vault API) |
 | `BACKUP_SOFT_DELETE_RETENTION_DAYS` | *not set* | no | Default `14` (14–180) |
 | `BACKUP_IMMUTABILITY_STATE` | *not set* | no | Default `Disabled` |
 | `BACKUP_PUBLIC_NETWORK_ACCESS` | *not set* | no | Default `Enabled` |

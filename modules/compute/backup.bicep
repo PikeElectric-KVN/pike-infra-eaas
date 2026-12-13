@@ -53,9 +53,9 @@ param crossRegionRestore string = 'Disabled'
 @allowed(['Enabled', 'Disabled'])
 param publicNetworkAccess string = 'Enabled'
 
-@description('Soft delete: deleted backup data is kept for softDeleteRetentionDays. AlwaysON can never be turned off again Optional: BACKUP_SOFT_DELETE_STATE.')
-@allowed(['Enabled', 'AlwaysON'])
-param softDeleteState string = 'Enabled'
+@description('Soft delete: deleted backup data is kept for softDeleteRetentionDays and cannot be purged early. Vault API 2026-07-01 accepts only AlwaysON (with enhanced security AlwaysON); it can never be turned off. Optional: BACKUP_SOFT_DELETE_STATE.')
+@allowed(['AlwaysON'])
+param softDeleteState string = 'AlwaysON'
 
 @description('Days soft-deleted backup data is kept (14 is free; 15-180 is billed) Optional: BACKUP_SOFT_DELETE_RETENTION_DAYS.')
 @minValue(14)
@@ -162,11 +162,11 @@ resource vault 'Microsoft.RecoveryServices/vaults@2026-07-01' = {
     }
     securitySettings: {
       // Soft delete keeps deleted backup data for the retention period; enhanced security keeps soft delete from
-      // being turned off silently.
+      // being turned off. API 2026-07-01 rejects anything but AlwaysON for both (BMSUserErrorSoftDeleteStateNotSetToAlwaysON).
       softDeleteSettings: {
         softDeleteState: softDeleteState
         softDeleteRetentionPeriodInDays: softDeleteRetentionDays
-        enhancedSecurityState: 'Enabled'
+        enhancedSecurityState: 'AlwaysON'
       }
       immutabilitySettings: {
         state: immutabilityState

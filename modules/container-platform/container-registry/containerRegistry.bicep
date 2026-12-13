@@ -312,5 +312,6 @@ output deployedResourceId string = registry.id
 output deployedResourceName string = registry.name
 output resourceGuid string = resourceGuid
 output loginServer string = registry.properties.loginServer
-output principalId string = registry.identity.?principalId ?? ''
+// identity is absent from the resource when its type is None, so it must be safe-dereferenced too.
+output principalId string = registry.?identity.?principalId ?? ''
 output privateEndpointId string = privateEndpointEnabled ? registryPrivateEndpoint.id : ''

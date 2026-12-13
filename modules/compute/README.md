@@ -320,7 +320,7 @@ Set these in **each GitHub Environment** where VM backup is used (`Settings → 
 | `BACKUP_MONTHLY_RETENTION_MONTHS` | `monthlyRetentionMonths` | 0–1188 | `0` (none) | `12` | |
 | `BACKUP_YEARLY_RETENTION_YEARS` | `yearlyRetentionYears` | 0–99 | `0` (none) | `7` | Only if compliance requires it |
 | `BACKUP_CROSS_REGION_RESTORE` | `crossRegionRestore` | `Enabled`, `Disabled` | `Disabled` | `Enabled` | Needs `GeoRedundant`; cannot be turned off again |
-| `BACKUP_SOFT_DELETE_STATE` | `softDeleteState` | `Enabled`, `AlwaysON` | `Enabled` | `Enabled` | `AlwaysON` is irreversible |
+| `BACKUP_SOFT_DELETE_STATE` | `softDeleteState` | `AlwaysON` | `AlwaysON` | `AlwaysON` | Vault API `2026-07-01` accepts only `AlwaysON` (error `BMSUserErrorSoftDeleteStateNotSetToAlwaysON` otherwise). Irreversible: see *Cleanup* below |
 | `BACKUP_SOFT_DELETE_RETENTION_DAYS` | `softDeleteRetentionDays` | 14–180 | `14` | `30` | Days beyond 14 are billed |
 | `BACKUP_IMMUTABILITY_STATE` | `immutabilityState` | `Disabled`, `Unlocked`, `Locked` | `Disabled` | `Unlocked` | `Locked` is irreversible |
 | `BACKUP_PUBLIC_NETWORK_ACCESS` | `publicNetworkAccess` | `Enabled`, `Disabled` | `Enabled` | `Enabled` | Azure VM backup does not use this path (see *Security*) |
@@ -406,7 +406,8 @@ Permissions the deployment identity (OIDC service principal) needs in the target
 Design choices:
 
 - **No credentials anywhere:** Azure VM backup uses the VM agent and the Backup service; no password, key or connection string is involved. The VM admin password stays a GitHub secret and is never part of the backup path.
-- **Soft delete on, enhanced security on:** deleted backup data is kept for `softDeleteRetentionDays`. `AlwaysON` makes this permanent.
+- **Soft delete and enhanced security `AlwaysON`** (required by vault API `2026-07-01`): deleted backup data is kept for `softDeleteRetentionDays` and cannot be purged early, and soft delete can never be turned off.
+- **Cleanup:** to delete the vault (or its resource group), stop protection of every VM with *delete backup data*, then wait until the soft-deleted data expires (`softDeleteRetentionDays`, at least 14 days; the first 14 days are free). Until then the vault, and so the resource group, cannot be deleted.
 - **Immutability off by default:** this lets environments be torn down. For production, use `Unlocked` (blocks deleting or shortening recovery points, can still be turned off) or `Locked` (irreversible).
 - **Public network access stays `Enabled` by default:** Azure VM backup and restore are platform operations that do not reach the vault over its network endpoint. `Disabled` is needed only together with private endpoints for agent-based workloads (MARS, SQL Server in VM), which this module does not configure.
 - **Cross Subscription Restore off:** restores stay in the vault's subscription unless the setting is changed.
@@ -420,7 +421,7 @@ Design choices:
 | Schedule | Daily (implemented); Enhanced also offers hourly (every 4, 6, 8 or 12 hours) | ✅ daily time + time zone | Run outside business hours in the workload's time zone |
 | Instant restore | Enhanced 1–30 days, Standard 1–5 days | ✅ `instantRestoreDays` | 2–5 days covers most restores; snapshots are billed as storage |
 | Policy type | Enhanced (V2), Standard (V1) | ✅ default Enhanced | Enhanced: required for Trusted Launch VMs, longer instant restore, multiple backups a day. Moving a VM from Standard to Enhanced is possible; back is not |
-| Soft delete | Enabled, AlwaysON; 14–180 days | ✅ | Enabled, 14 days (dev) to 30+ days (prod) |
+| Soft delete | AlwaysON (only value accepted by API `2026-07-01`); 14–180 days | ✅ | AlwaysON, 14 days (dev) to 30+ days (prod) |
 | Immutability | Disabled, Unlocked, Locked | ✅ parameter, default Disabled | prod: Unlocked first, Locked after validation |
 | Resource Guard / multi-user authorization | Resource Guard in a separate subscription, linked to the vault | ❌ not automated | Recommended for prod. Needs a Resource Guard owned by a different team (security), so it is a manual or separate step; linking it is a vault operation that this pipeline identity should *not* be able to perform alone |
 | RBAC | Backup Contributor / Operator / Reader | ✅ documented above | Grant operators Backup Operator / Reader on the vault, not Contributor |
