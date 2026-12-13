@@ -50,6 +50,16 @@ flowchart LR
 | `location` | string | `input.json` → `target.location` | Azure region, e.g. `eastus` |
 | `tags` | object | GitHub variable `RESOURCE_TAGS` | Must contain `owner`, `cost-center`, `data-class`; the module adds `env` and `workload` |
 
+## GitHub Environment variables
+
+Set these in **GitHub → Settings → Environments → `<env>` → Environment variables**. Each environment (`dev`, `qa`, `uat`, `prod`) has its own values; JSON values go on a **single line**. The resource group is always in the plan, so these are always read. A required variable that is missing fails the entry with the variable's name.
+
+| Variable | Required | `dev` value | Notes |
+|---|---|---|---|
+| `RESOURCE_TAGS` | Yes | `{"owner":"<owner>","cost-center":"<cost-center>","data-class":"<data-class>","ManagedBy":"Bicep"}` | Must contain `owner`, `cost-center`, `data-class`; the module adds `env` and `workload` |
+
+Secrets used by every job (not module parameters): `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`.
+
 ## Outputs
 
 | Output | Description |

@@ -72,6 +72,28 @@ flowchart TB
 | `privateDnsZoneName` | `POSTGRESQL_PRIVATE_DNS_ZONE_NAME` | `privatelink.postgres.database.azure.com` | |
 | `environmentName`, `purpose`, `workload`, `location`, `tags` | `input.json` / `RESOURCE_TAGS` | | ⚠️ `location` is **not** used for the server (see below) |
 
+## GitHub Environment variables and secrets
+
+Set these in **GitHub → Settings → Environments → `<env>` → Environment variables**. Each environment (`dev`, `qa`, `uat`, `prod`) has its own values; JSON values go on a **single line**. Read only when `resourceTargets.postgresql` = `yes`. A required variable that is missing fails the entry with the variable's name.
+
+| Variable | Required | `dev` value | Notes |
+|---|---|---|---|
+| `POSTGRESQL_ADMIN_USERNAME` | Yes | `pikehexpgadmin` | |
+| `POSTGRESQL_VERSION` | Yes | `15` | Checked against the region at deploy time |
+| `POSTGRESQL_SKU` | Yes | `Standard_D2ads_v5` | Empty or `auto` = cheapest available SKU (see [SKU selection](../../docs/github-environment-variables.md#3a-sku-selection-at-deploy-time-auto)) |
+| `POSTGRESQL_TIER` | Yes | `GeneralPurpose` | Set to match the SKU when `auto` |
+| `POSTGRESQL_STORAGE_SIZE_GB` | Yes | `32` | |
+| `POSTGRESQL_BACKUP_RETENTION_DAYS` | Yes | `7` | 7–35 |
+| `POSTGRESQL_GEO_REDUNDANT_BACKUP` | Yes | `Disabled` | `Enabled` / `Disabled` |
+| `POSTGRESQL_HA_MODE` | Yes | `Disabled` | `Disabled` / `SameZone` / `ZoneRedundant` |
+| `POSTGRESQL_SUBNET_ADDRESS_PREFIX` | Yes | `10.40.3.0/28` | Delegated subnet `snet-<purpose>-psql` |
+| `POSTGRESQL_PRIVATE_DNS_ZONE_NAME` | Yes | `privatelink.postgres.database.azure.com` | |
+| `RESOURCE_TAGS` | Yes | `{"owner":"<owner>","cost-center":"<cost-center>","data-class":"<data-class>","ManagedBy":"Bicep"}` | Must contain `owner`, `cost-center`, `data-class`; the module adds `env` and `workload` |
+
+| Secret (Environment secrets) | Required | Module parameter |
+|---|---|---|
+| `POSTGRESQL_ADMIN_PASSWORD` | Yes | `administratorLoginPassword` (`@secure()`) |
+
 ## Outputs
 
 | Output | Description |

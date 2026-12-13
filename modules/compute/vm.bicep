@@ -61,6 +61,19 @@ param osDiskSizeGB int
 @description('Enable boot diagnostics.')
 param enableBootDiagnostics bool
 
+// Azure Backup (optional). The VM is protected only when backupVaultName and a policy (backupPolicyId or
+// backupPolicyName) are set; with the defaults the VM deploys exactly as before, without backup.
+// The vault and policy must exist before this module runs (backup.bicep, deployed earlier in deploy.yml).
+
+@description('Name of the existing Recovery Services vault in this resource group. Empty disables VM backup.')
+param backupVaultName string = ''
+
+@description('Resource ID of the existing VM backup policy. Empty disables VM backup unless backupPolicyName is set.')
+param backupPolicyId string = ''
+
+@description('Name of the existing VM backup policy in backupVaultName (used when backupPolicyId is empty). deploy.yml passes this, so no subscription ID is needed in the workflow.')
+param backupPolicyName string = ''
+
 @description('Tags. Must contain owner, cost-center and data-class; env and workload are added here.')
 param tags object
 
@@ -71,6 +84,17 @@ var nicName = 'nic-${vmName}'
 var vnetName = 'vnet-pike-${environmentName}'
 var image = split(imageReference, ':')
 var resourceTags = union(tags, { env: environmentName, workload: workload })
+// Backup is on only with a vault AND a policy, so a half-configured call never produces an invalid item name.
+var backupEnabled = !empty(backupVaultName) && (!empty(backupPolicyId) || !empty(backupPolicyName))
+var backupPolicyResourceId = !empty(backupPolicyId)
+  ? backupPolicyId
+  : resourceId('Microsoft.RecoveryServices/vaults/backupPolicies', empty(backupVaultName) ? 'none' : backupVaultName, empty(backupPolicyName) ? 'none' : backupPolicyName)
+// Protected item path for an Azure VM (same for Windows and Linux):
+//   <vault>/Azure/iaasvmcontainer;iaasvmcontainerv2;<rg>;<vm>/vm;iaasvmcontainerv2;<rg>;<vm>
+// Azure registers the protection container on the first PUT. ARM validates the names of skipped resources too,
+// so the vault name gets a placeholder when backup is off.
+var backupContainer = 'iaasvmcontainer;iaasvmcontainerv2;${resourceGroup().name};${vmName}'
+var backupItemName = '${empty(backupVaultName) ? 'none' : backupVaultName}/Azure/${backupContainer}/vm;iaasvmcontainerv2;${resourceGroup().name};${vmName}'
 
 resource vnet 'Microsoft.Network/virtualNetworks@2023-09-01' existing = {
   name: vnetName
@@ -149,7 +173,20 @@ resource vm 'Microsoft.Compute/virtualMachines@2024-03-01' = {
   }
 }
 
+// Enables protection: created after the VM (implicit dependency through vm.id). Re-running with the same policy
+// changes nothing; a different policy name moves the VM to that policy.
+resource backupItem 'Microsoft.RecoveryServices/vaults/backupFabrics/protectionContainers/protectedItems@2026-08-01' = if (backupEnabled) {
+  name: backupItemName
+  properties: {
+    protectedItemType: 'Microsoft.Compute/virtualMachines'
+    policyId: backupPolicyResourceId
+    sourceResourceId: vm.id
+  }
+}
+
 output deployedResourceId string = vm.id
 output deployedResourceName string = vm.name
 output computerName string = computerName
 output networkInterfaceId string = nic.id
+output backupProtected bool = backupEnabled
+output backupProtectedItemId string = backupEnabled ? backupItem.id : ''

@@ -1,0 +1,8 @@
+{
+  "FRONT_DOOR_SKU": "Standard_AzureFrontDoor",
+  "FRONT_DOOR_RESPONSE_TIMEOUT_SECONDS": "60",
+  "FRONT_DOOR_ORIGIN_GROUPS": "[{\"name\":\"og-backend\",\"healthProbe\":{\"protocol\":\"Https\",\"path\":\"/health\",\"requestType\":\"GET\",\"intervalInSeconds\":100},\"loadBalancing\":{\"sampleSize\":4,\"successfulSamplesRequired\":3,\"additionalLatencyInMilliseconds\":50},\"origins\":[{\"name\":\"backend-app\",\"hostName\":\"app-pike-app-dev-abc123.azurewebsites.net\",\"priority\":1,\"weight\":1000}]},{\"name\":\"og-frontend\",\"healthProbe\":{\"protocol\":\"Https\",\"path\":\"/\",\"requestType\":\"HEAD\",\"intervalInSeconds\":100},\"origins\":[{\"name\":\"frontend-ca\",\"hostName\":\"ca-platform-svc-frontend-dev.kindsea-1a2b3c4d.eastus.azurecontainerapps.io\"}]}]",
+  "FRONT_DOOR_ROUTES": "[{\"name\":\"route-api\",\"originGroup\":\"og-backend\",\"patternsToMatch\":[\"/api/*\"],\"supportedProtocols\":[\"Http\",\"Https\"],\"httpsRedirect\":\"Enabled\",\"forwardingProtocol\":\"HttpsOnly\",\"cache\":{\"enabled\":false}},{\"name\":\"route-web\",\"originGroup\":\"og-frontend\",\"patternsToMatch\":[\"/*\"],\"cache\":{\"enabled\":true,\"queryStringCachingBehavior\":\"IgnoreQueryString\"}}]",
+  "FRONT_DOOR_WAF_POLICY": "{\"mode\":\"Detection\",\"rateLimit\":{\"threshold\":1000,\"durationInMinutes\":1}}",
+  "RESOURCE_TAGS": "{\"owner\":\"platform-team\",\"cost-center\":\"cc-0000\",\"data-class\":\"internal\"}"
+}

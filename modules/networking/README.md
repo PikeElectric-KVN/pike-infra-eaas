@@ -175,6 +175,69 @@ Outputs include `publicIpAddress`.
 
 ---
 
+## GitHub Environment variables
+
+Set these in **GitHub → Settings → Environments → `<env>` → Environment variables**. Each environment (`dev`, `qa`, `uat`, `prod`) has its own values; JSON values go on a **single line**. Each module's variables are read only when its `resourceTargets` key is `yes`, or when it is added automatically as a prerequisite. A required variable that is missing fails the entry with the variable's name.
+
+### Virtual network — `resourceTargets.virtualNetwork`
+
+| Variable | Required | `dev` value | Notes |
+|---|---|---|---|
+| `VNET_ADDRESS_PREFIXES` | Yes | `["10.40.0.0/16"]` | JSON array of CIDRs |
+| `VNET_DNS_SERVERS` | Yes | `[]` | JSON array; `[]` = Azure-provided DNS |
+| `RESOURCE_TAGS` | Yes | `{"owner":"<owner>","cost-center":"<cost-center>","data-class":"<data-class>","ManagedBy":"Bicep"}` | Must contain `owner`, `cost-center`, `data-class`; the module adds `env` and `workload` |
+
+### Subnet — `resourceTargets.subnet`
+
+| Variable | Required | `dev` value | Notes |
+|---|---|---|---|
+| `SUBNET_ADDRESS_PREFIX` | Yes | `10.40.1.0/24` | Must fall inside `VNET_ADDRESS_PREFIXES` |
+| `SUBNET_SERVICE_ENDPOINTS` | Yes | `[]` | JSON array, e.g. `["Microsoft.Storage"]` |
+| `SUBNET_PRIVATE_ENDPOINT_NETWORK_POLICIES` | Yes | `Enabled` | `Enabled` / `Disabled` |
+| `SUBNET_PRIVATE_LINK_SERVICE_NETWORK_POLICIES` | Yes | `Enabled` | `Enabled` / `Disabled` |
+
+### Network security group — `resourceTargets.networkSecurityGroup`
+
+| Variable | Required | `dev` value | Notes |
+|---|---|---|---|
+| `NSG_SECURITY_RULES` | Yes | `[]` | JSON array of security rules |
+| `RESOURCE_TAGS` | Yes | `{"owner":"<owner>","cost-center":"<cost-center>","data-class":"<data-class>","ManagedBy":"Bicep"}` | Must contain `owner`, `cost-center`, `data-class`; the module adds `env` and `workload` |
+
+### Route table — `resourceTargets.routeTable`
+
+| Variable | Required | `dev` value | Notes |
+|---|---|---|---|
+| `ROUTE_TABLE_ROUTES` | Yes | `[]` | JSON array of routes |
+| `ROUTE_TABLE_DISABLE_BGP_PROPAGATION` | Yes | `false` | `true` / `false` |
+| `RESOURCE_TAGS` | Yes | `{"owner":"<owner>","cost-center":"<cost-center>","data-class":"<data-class>","ManagedBy":"Bicep"}` | Must contain `owner`, `cost-center`, `data-class`; the module adds `env` and `workload` |
+
+### Application Gateway subnet — `resourceTargets.applicationGatewaySubnet`
+
+| Variable | Required | `dev` value | Notes |
+|---|---|---|---|
+| `APP_GATEWAY_SUBNET_ADDRESS_PREFIX` | Yes | `10.40.2.0/24` | Dedicated subnet `snet-<purpose>-agw` |
+
+### Application Gateway — `resourceTargets.applicationGateway`
+
+| Variable | Required | `dev` value |
+|---|---|---|
+| `APP_GATEWAY_SKU` | Yes | `Standard_v2` |
+| `APP_GATEWAY_PRIVATE_FRONTEND_IP` | Yes | `10.40.2.10` |
+| `APP_GATEWAY_MIN_CAPACITY` | Yes | `2` |
+| `APP_GATEWAY_MAX_CAPACITY` | Yes | `5` |
+| `APP_GATEWAY_ENABLE_HTTP2` | Yes | `true` |
+| `APP_GATEWAY_FRONTEND_PORTS` | Yes | `[{"name":"port-http-80","port":80}]` |
+| `APP_GATEWAY_BACKEND_POOLS` | Yes | `[{"name":"backend-pool-001","backendAddresses":[]}]` |
+| `APP_GATEWAY_HEALTH_PROBES` | Yes | `[{"name":"probe-http","protocol":"Http","host":"127.0.0.1","path":"/health","interval":30,"timeout":30,"unhealthyThreshold":3,"statusCodes":["200-399"]}]` |
+| `APP_GATEWAY_BACKEND_HTTP_SETTINGS` | Yes | `[{"name":"http-settings-80","port":80,"protocol":"Http","requestTimeout":30,"cookieBasedAffinity":"Disabled","probeName":"probe-http"}]` |
+| `APP_GATEWAY_LISTENERS` | Yes | `[{"name":"listener-public-http","frontendIPConfigurationName":"frontend-public","frontendPortName":"port-http-80","protocol":"Http"},{"name":"listener-private-http","frontendIPConfigurationName":"frontend-private","frontendPortName":"port-http-80","protocol":"Http"}]` |
+| `APP_GATEWAY_ROUTING_RULES` | Yes | `[{"name":"rule-public-http","priority":100,"listenerName":"listener-public-http","backendPoolName":"backend-pool-001","httpSettingName":"http-settings-80"},{"name":"rule-private-http","priority":101,"listenerName":"listener-private-http","backendPoolName":"backend-pool-001","httpSettingName":"http-settings-80"}]` |
+| `RESOURCE_TAGS` | Yes | see above |
+
+Azure Front Door (`FRONT_DOOR_*`) is documented in [azure-front-door/README.md](azure-front-door/README.md#10-environment-variables-actually-consumed).
+
+---
+
 ## Common outputs
 
 Every module returns `deployedResourceId` and `deployedResourceName`. The workflow writes both to the inventory CSV, with the subscription ID redacted.

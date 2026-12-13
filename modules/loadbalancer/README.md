@@ -53,6 +53,20 @@ flowchart LR
 
 Current `dev` values are in [docs/github-environment-variables.md](../../docs/github-environment-variables.md).
 
+## GitHub Environment variables
+
+Set these in **GitHub → Settings → Environments → `<env>` → Environment variables**. Each environment (`dev`, `qa`, `uat`, `prod`) has its own values; JSON values go on a **single line**. Read only when `resourceTargets.loadBalancer` = `yes`. A required variable that is missing fails the entry with the variable's name.
+
+| Variable | Required | `dev` value |
+|---|---|---|
+| `LOAD_BALANCER_SKU` | Yes | `Standard` |
+| `LOAD_BALANCER_TIER` | Yes | `Regional` |
+| `LOAD_BALANCER_FRONTENDS` | Yes | `[{"name":"frontend-private-001","privateIp":"10.40.1.10"}]` |
+| `LOAD_BALANCER_BACKEND_POOLS` | Yes | `[{"name":"backend-pool-001","addresses":[]}]` |
+| `LOAD_BALANCER_PROBES` | Yes | `[{"name":"probe-tcp-80","protocol":"Tcp","port":80,"intervalInSeconds":15,"numberOfProbes":2}]` |
+| `LOAD_BALANCER_RULES` | Yes | `[{"name":"rule-tcp-80","frontendName":"frontend-private-001","backendPoolName":"backend-pool-001","probeName":"probe-tcp-80","protocol":"Tcp","frontendPort":80,"backendPort":80,"idleTimeoutInMinutes":4,"enableFloatingIp":false,"enableTcpReset":true}]` |
+| `RESOURCE_TAGS` | Yes | `{"owner":"<owner>","cost-center":"<cost-center>","data-class":"<data-class>","ManagedBy":"Bicep"}` |
+
 ## Outputs
 
 | Output | Description |

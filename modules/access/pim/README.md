@@ -76,6 +76,19 @@ PIM does **not** depend on any resource from the deployment plan.
 | `startDateTime` | Default `utcNow()` | Start of the eligibility |
 | `azureResourcePimPolicy`, `entraRolePimPolicy`, `groupPimPolicy`, `pimAssignmentDefaults` | Default `{}` | Accepted for traceability only; **not applied** to Azure |
 
+## GitHub Environment variables
+
+Set these in **GitHub → Settings → Environments → `<env>` → Environment variables**. Read only when `input.json` → `accessRequests.pim.request` = `yes`; the person receiving the role is `accessRequests.pim.requestorEmail`.
+
+| Variable | Required | `dev` value | Notes |
+|---|---|---|---|
+| `PIM_READER_ROLE_DEFINITION_ID` | Yes | `acdd72a7-3385-48ef-bd42-f606fba81ae7` (Reader, proposed) | Role definition GUID |
+| `PIM_REQUEST_TYPE` | Yes | owner to provide | `AdminAssign`, `AdminUpdate`, `AdminRemove`, `AdminExtend`, `AdminRenew` |
+| `PIM_MAX_DURATION` | Yes | owner to provide | ISO 8601 duration from the module's allowed list, e.g. `P90D` |
+| `PIM_JUSTIFICATION` | Yes | owner to provide | The job fails if it is empty |
+
+Secrets: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` (OIDC login, shared with every job).
+
 ## Outputs
 
 | Output | Description |

@@ -57,6 +57,26 @@ flowchart LR
 | `minimumTlsVersion` | `AZURE_SQL_MIN_TLS_VERSION` | `1.2` | |
 | `environmentName`, `workload`, `purpose`, `location`, `tags` | `input.json` / `RESOURCE_TAGS` | | |
 
+## GitHub Environment variables and secrets
+
+Set these in **GitHub → Settings → Environments → `<env>` → Environment variables**. Each environment (`dev`, `qa`, `uat`, `prod`) has its own values; JSON values go on a **single line**. Read only when `resourceTargets.sqlDatabase` = `yes`. A required variable that is missing fails the entry with the variable's name.
+
+| Variable | Required | `dev` value | Notes |
+|---|---|---|---|
+| `AZURE_SQL_ADMIN_USERNAME` | Yes | `pikehexsqladmin` | |
+| `AZURE_SQL_VERSION` | Yes | `12.0` | |
+| `AZURE_SQL_SKU` | Yes | `Basic` | |
+| `AZURE_SQL_TIER` | Yes | `Basic` | |
+| `AZURE_SQL_CAPACITY` | Yes | `5` | DTUs / vCores for the SKU |
+| `AZURE_SQL_MAX_SIZE_GB` | Yes | `2` | |
+| `AZURE_SQL_PUBLIC_NETWORK_ACCESS` | Yes | `Disabled` | `Enabled` / `Disabled` |
+| `AZURE_SQL_MIN_TLS_VERSION` | Yes | `1.2` | |
+| `RESOURCE_TAGS` | Yes | `{"owner":"<owner>","cost-center":"<cost-center>","data-class":"<data-class>","ManagedBy":"Bicep"}` | Must contain `owner`, `cost-center`, `data-class`; the module adds `env` and `workload` |
+
+| Secret (Environment secrets) | Required | Module parameter |
+|---|---|---|
+| `SQL_ADMIN_PASSWORD` | Yes | `administratorLoginPassword` (`@secure()`) |
+
 ## Outputs
 
 | Output | Description |

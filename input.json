@@ -7,23 +7,35 @@
     "location": "eastus"
   },
   "resourceTargets": {
-    "resourceGroup": "yes",
-    "networkSecurityGroup": "yes",
-    "routeTable": "yes",
-    "virtualNetwork": "yes",
-    "subnet": "yes",
+    "resourceGroup": "no",
+    "networkSecurityGroup": "no",
+    "routeTable": "no",
+    "virtualNetwork": "no",
+    "subnet": "no",
     "applicationGatewaySubnet": "no",
     "loadBalancer": "no",
     "applicationGateway": "no",
     "keyVault": "no",
-    "storageAccount": "yes",
+    "storageAccount": "no",
     "sqlDatabase": "no",
     "openAi": "no",
     "vmWindows": "yes",
     "vmLinux": "no",
     "vmWindowsSql": "no",
     "postgresql": "no",
-    "appService": "yes"
+    "appService": "no",
+    "containerRegistry": "yes",
+    "containerAppsEnvironment": "yes",
+    "containerAppPostgresql": "yes",
+    "containerAppBackend": "yes",
+    "containerAppFrontend": "yes",
+    "containerAppRuntime": "yes",
+    "VM_Backup": "yes",
+    "azureFrontDoor": {
+      "deploy": "yes",
+      "endpoint": { "deploy": "yes" },
+      "waf": { "deploy": "yes" }
+    }
   },
   "accessRequests": {
     "rbac": {

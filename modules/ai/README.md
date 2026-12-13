@@ -69,6 +69,16 @@ The exact name is printed in the run summary and in the inventory CSV (`deployed
 | `publicNetworkAccess` | `AZURE_OPENAI_PUBLIC_NETWORK_ACCESS` | `Enabled` | `Enabled` / `Disabled` |
 | `environmentName`, `workload`, `purpose`, `location`, `tags` | `input.json` / `RESOURCE_TAGS` | | `location` = `target.location` |
 
+## GitHub Environment variables
+
+Set these in **GitHub → Settings → Environments → `<env>` → Environment variables**. Each environment (`dev`, `qa`, `uat`, `prod`) has its own values; JSON values go on a **single line**. Read only when `resourceTargets.openAi` = `yes`. A required variable that is missing fails the entry with the variable's name.
+
+| Variable | Required | `dev` value | Notes |
+|---|---|---|---|
+| `AZURE_OPENAI_SKU` | Yes | `S0` | |
+| `AZURE_OPENAI_PUBLIC_NETWORK_ACCESS` | Yes | `Enabled` | `Enabled` / `Disabled` |
+| `RESOURCE_TAGS` | Yes | `{"owner":"<owner>","cost-center":"<cost-center>","data-class":"<data-class>","ManagedBy":"Bicep"}` | Must contain `owner`, `cost-center`, `data-class`; the module adds `env` and `workload` |
+
 ## Outputs
 
 | Output | Description |

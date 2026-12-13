@@ -24,7 +24,7 @@ The workflows never write out a full name. They pass only the token values, whic
   - `<system>` = source/target system (`sap`, `okta`, `fleet` …)
   - `<domain>` = business area (`hr`, `finance`, `ops` …)
 - **Region code:** goes before `<env>` only if the deployment is multi-region. This is *not used*, because the deployment is single-region.
-- **Globally unique names** include `pike`. **Key Vault, storage account, Azure OpenAI, PostgreSQL and Azure SQL server** also get a **unique suffix**, so they can never collide with a name already used anywhere in Azure:
+- **Globally unique names** include `pike`. **Key Vault, storage account, Azure OpenAI, container registry, PostgreSQL and Azure SQL server** also get a **unique suffix**, so they can never collide with a name already used anywhere in Azure:
   - pattern `<prefix>pike<purpose><env><suffix>`: all **lowercase**, **no spaces**, **no hyphens** (PostgreSQL and SQL server keep the hyphenated pattern, which they allow: `psql-pike-<purpose>-<env>-<suffix>`, `sql-<workload>-<env>-<suffix>`);
   - `resourceGuid` = `guid(<resource group ID>, <resource type>)`: the globally defined GUID of the resource, declared inside the Key Vault, storage account, Azure OpenAI and PostgreSQL modules (not in the workflow) and returned as their `resourceGuid` output;
   - `<suffix>` = the first characters of `uniqueString(resourceGuid)` (Azure SQL server: `uniqueString(<resource group ID>, <resource type>)`) (6 characters, shortened only when needed to stay within 24, never fewer than 3);
@@ -64,7 +64,16 @@ Microsoft limits are from [Naming rules and restrictions for Azure resources](ht
 | VM — Linux | `modules/compute/vm.bicep` (`vmType=linux`) | `vm-pike-<system>-<purpose>-lnx-<env>` | `vm-pike-sap-app-lnx-dev` | Resource group · **1–64** (also the Linux computer name); cannot end with `.` or `-` | checked (limits `system`) |
 | VM — Windows + SQL image | `modules/compute/vm.bicep` (`vmType=windows-sql`) | `vm-pike-<system>-<purpose>-sql-<env>` | `vm-pike-sap-app-sql-dev` | As VM — Windows | checked |
 | VM network interface | `modules/compute/vm.bicep` | `nic-<vm name>` | `nic-vm-pike-sap-app-win-dev` | Resource group · **1–80** · as VNet | checked |
+| Recovery Services vault (VM backup) | `modules/compute/backup.bicep` | `rsv-pike-<purpose>-<env>` | `rsv-pike-app-dev` | Resource group · **2–50** · letters, digits, `-`; start with a letter | 25 |
+| VM backup policy | `modules/compute/backup.bicep` | `bkpol-vm-daily` (Enhanced or Standard, `BACKUP_POLICY_TYPE`) | `bkpol-vm-daily` | Vault · fixed name | fixed |
+| Backup diagnostic setting / alert processing rule | `modules/compute/backup.bicep` | `diag-<vault name>` / `apr-<vault name>` (optional) | `diag-rsv-pike-app-dev` | Resource | via vault name |
+| Instant-restore resource group (created by Azure Backup) | `modules/compute/backup.bicep` (policy setting) | `rg-<workload>-<env>-rp-<n>` | `rg-platform-svc-dev-rp-1` | Subscription · **1–90** | not checked (created by Azure Backup on the first backup) |
 | Private DNS zone (PostgreSQL) | `modules/database/postgresql.bicep` | `POSTGRESQL_PRIVATE_DNS_ZONE_NAME` | `privatelink.postgres.database.azure.com` | Resource group · **1–63** characters, 2–34 labels | fixed value |
+| **Container registry** | `modules/container-platform/container-registry/containerRegistry.bicep` | `crpike<purpose><env><suffix>` | `crpikeappdev` + 6 chars | **Global** · **5–50** · letters and digits only. **Pike: lowercase, no hyphens** | 27 |
+| Container Apps environment | `modules/container-platform/container-apps/containerAppsEnvironment.bicep` | `cae-pike-<env>` (delegated subnet `snet-<purpose>-cae`) | `cae-pike-dev` | Resource group · **2–60** · lowercase letters, digits, `-`; start with a letter, end alphanumeric | 13 |
+| Container App | `modules/container-platform/container-apps/containerApp.bicep` | `ca-<workload>-<role>-<env>`, role = `backend`, `frontend`, `runtime`, `psql` | `ca-platform-svc-backend-dev` | Resource group · **2–32** · lowercase letters, digits, `-`; start with a letter, end alphanumeric, no `--` | checked (limits `workload`) |
+| Managed identity (Container App) | `modules/container-platform/container-apps/containerApp.bicep` | `id-<workload>-<role>-<env>` (only when the module creates one) | `id-platform-svc-backend-dev` | Resource group · **3–128** · letters, digits, `-`, `_` | as Container App |
+| Private endpoint (registry / environment) | container-platform modules | `pe-<resource name>`, NIC `nic-pe-<resource name>` | `pe-cae-pike-dev` | Resource group · **2–64** | checked via resource name |
 | RBAC assignment | `modules/access/rbac/*.bicep` | GUID derived from scope + principal + role | — | GUID | — |
 | PIM eligibility request | `modules/access/pim/pim.bicep` | GUID derived from principal + role + start time | — | GUID | — |
 
@@ -81,9 +90,8 @@ No modules were created for these. They are **not currently implemented**.
 | Resource | Pattern (Pike sheet / CLAUDE.md) |
 |---|---|
 | Subscription | `sub-pike-acs-<env>` |
-| Container Apps environment / app / job | `cae-pike-<env>` / `ca-<workload>[-<role>]-<env>` / `caj-<workload>-<job>-<env>` |
-| Container registry | `crpike<purpose>` |
-| Managed identity | `id-<workload>-<env>` |
+| Container Apps job | `caj-<workload>-<job>-<env>` (environment, apps and registry are implemented: see section 2) |
+| Managed identity (standalone) | `id-<workload>-<env>` (Container App identities are created by `containerApp.bicep`: see section 2) |
 | Service Bus namespace / queue / topic / subscription | `sbns-pike-<env>` / `q-<system>-<entity>` / `sbt-<domain>-<event>` / `sbs-<target>` |
 | Event Grid / Event Hubs | `egns-pike-<env>` / `evhns-pike-<env>` |
 | API Management | `apim-pike-<env>` / `<domain>-api` |

@@ -80,6 +80,20 @@ The exact name is printed in the run summary and in the inventory CSV (`deployed
 | `tenantId` | default `tenant().tenantId` | | |
 | `environmentName`, `workload`, `purpose`, `location`, `tags` | `input.json` / `RESOURCE_TAGS` | | |
 
+## GitHub Environment variables
+
+Set these in **GitHub → Settings → Environments → `<env>` → Environment variables**. Each environment (`dev`, `qa`, `uat`, `prod`) has its own values; JSON values go on a **single line**. Read only when `resourceTargets.keyVault` = `yes`. A required variable that is missing fails the entry with the variable's name.
+
+| Variable | Required | `dev` value | Notes |
+|---|---|---|---|
+| `KEY_VAULT_SKU` | Yes | `standard` | `standard` / `premium` |
+| `KEY_VAULT_SKU_FAMILY` | Yes | `A` | Always `A` |
+| `KEY_VAULT_RBAC_AUTHORIZATION` | Yes | `true` | |
+| `KEY_VAULT_PURGE_PROTECTION` | Yes | `true` | Cannot be turned off once on |
+| `KEY_VAULT_SOFT_DELETE_RETENTION_DAYS` | Yes | `7` | 7–90 |
+| `KEY_VAULT_PUBLIC_NETWORK_ACCESS` | Yes | `Enabled` | `Enabled` / `Disabled` |
+| `RESOURCE_TAGS` | Yes | `{"owner":"<owner>","cost-center":"<cost-center>","data-class":"<data-class>","ManagedBy":"Bicep"}` | Must contain `owner`, `cost-center`, `data-class`; the module adds `env` and `workload` |
+
 ## Outputs
 
 | Output | Description |

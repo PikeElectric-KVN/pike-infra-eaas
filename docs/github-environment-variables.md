@@ -22,6 +22,8 @@ Add everything below in **GitHub → Settings → Environments → `dev`**.
 | `VM_ADMIN_PASSWORD` | `modules/compute/vm.bicep` → `vmAdminPassword` | `vmWindows`, `vmLinux` or `vmWindowsSql` = yes |
 | `SQL_ADMIN_PASSWORD` | `modules/database/sql.bicep` → `administratorLoginPassword` | `sqlDatabase` = yes |
 | `POSTGRESQL_ADMIN_PASSWORD` | `modules/database/postgresql.bicep` → `administratorLoginPassword` | `postgresql` = yes |
+| `CONTAINER_APP_POSTGRESQL_SECRETS` | `modules/container-platform/container-apps/containerApp.bicep` → `secretValues` | **Optional**, `containerAppPostgresql` = yes. JSON object, for example `{"postgres-password":"<value>"}` |
+| `CONTAINER_APP_BACKEND_SECRETS` / `_FRONTEND_SECRETS` / `_RUNTIME_SECRETS` | same module → `secretValues` | **Optional**. Prefer Key Vault references in the app config |
 
 ---
 
@@ -36,7 +38,7 @@ The modules build every resource name from naming tokens; see [resource-naming-s
 | `target.purpose` | `app` | One purpose for the whole deployment, used in every resource name (see section 5). Must be 2-11 lowercase letters/digits: no spaces, no hyphens, no uppercase, because it is also part of the Key Vault and storage account names. |
 | `target.location` | `eastus` | Azure region for every resource. |
 
-`resourceTargets` holds only `yes`/`no` for each resource type.
+`resourceTargets` holds only `yes`/`no` for each resource type, plus `VM_Backup` (`yes`/`no`) and the `azureFrontDoor` object (deploy flags only).
 
 The tags are a GitHub Environment variable:
 
@@ -197,6 +199,31 @@ Per VM type:
 
 Every resource now gets the same tags (`RESOURCE_TAGS` plus `env` and `workload`).
 
+### VM backup — `input.json` → `resourceTargets.VM_Backup`
+`modules/compute/backup.bicep` (vault `rsv-pike-<target.purpose>-<env>`, policy `bkpol-vm-daily`). Deployed only when `resourceTargets.VM_Backup` = `yes` and at least one VM is `yes`; `input.json` holds only that flag. All settings are variables; no secret is needed. Details, allowed values and examples: [modules/compute/README.md](../modules/compute/README.md).
+
+| Variable | `dev` value | Required | Notes |
+|---|---|---|---|
+| `BACKUP_STORAGE_REDUNDANCY` | *not set yet* (suggested `LocallyRedundant`) | yes | `LocallyRedundant` / `GeoRedundant` / `ZoneRedundant`; fixed once a VM is protected |
+| `BACKUP_POLICY_TYPE` | *not set yet* (suggested `Enhanced`) | yes | `Enhanced` / `Standard` |
+| `BACKUP_SCHEDULE_TIME` | *not set yet* (suggested `01:00`) | yes | `HH:00` or `HH:30` |
+| `BACKUP_TIME_ZONE` | *not set yet* (suggested `UTC`) | yes | Windows time zone ID |
+| `BACKUP_DAILY_RETENTION_DAYS` | *not set yet* (suggested `14`) | yes | 7–9999 |
+| `BACKUP_INSTANT_RESTORE_DAYS` | *not set yet* (suggested `2`) | yes | 1–30 (Enhanced), 1–5 (Standard) |
+| `BACKUP_WEEKLY_RETENTION_WEEKS` | *not set* | no | Default `0` |
+| `BACKUP_WEEKLY_RETENTION_DAY` | *not set* | no | Default `Sunday` |
+| `BACKUP_MONTHLY_RETENTION_MONTHS` | *not set* | no | Default `0` |
+| `BACKUP_YEARLY_RETENTION_YEARS` | *not set* | no | Default `0` |
+| `BACKUP_CROSS_REGION_RESTORE` | *not set* | no | Default `Disabled`; `Enabled` needs `GeoRedundant` |
+| `BACKUP_SOFT_DELETE_STATE` | *not set* | no | Default `Enabled` |
+| `BACKUP_SOFT_DELETE_RETENTION_DAYS` | *not set* | no | Default `14` (14–180) |
+| `BACKUP_IMMUTABILITY_STATE` | *not set* | no | Default `Disabled` |
+| `BACKUP_PUBLIC_NETWORK_ACCESS` | *not set* | no | Default `Enabled` |
+| `BACKUP_CROSS_SUBSCRIPTION_RESTORE` | *not set* | no | Default `Disabled` |
+| `BACKUP_ALERT_ACTION_GROUP_ID` | *not set* | no | Action group for job-failure alerts |
+| `LOG_ANALYTICS_WORKSPACE_ID` | *(existing)* | no | Reused: vault diagnostic setting |
+| `RESOURCE_TAGS` | *(existing)* | yes | Vault tags |
+
 ### PostgreSQL Flexible Server — `postgresql`
 Server name: `psql-pike-<target.purpose>-dev-<suffix>`: globally unique through a 6-character suffix from `uniqueString(resourceGuid)` (`resourceGuid` = `guid(<resource group ID>, <resource type>)`, declared in the module). The module also creates its own delegated subnet `snet-<target.purpose>-psql` and the private DNS link `link-vnet-pike-dev`.
 
@@ -212,6 +239,45 @@ Server name: `psql-pike-<target.purpose>-dev-<suffix>`: globally unique through 
 | `POSTGRESQL_HA_MODE` | `Disabled` *(previously fixed inside the module)* |
 | `POSTGRESQL_SUBNET_ADDRESS_PREFIX` | `10.40.3.0/28` |
 | `POSTGRESQL_PRIVATE_DNS_ZONE_NAME` | `privatelink.postgres.database.azure.com` |
+
+### Container platform — `containerRegistry`, `containerAppsEnvironment`, `containerApp*`
+Modules in [modules/container-platform](../modules/container-platform/README.md). The values below are **proposed** `dev` values (these targets are `no` in the current input). Variables marked *optional* may be left undefined: the module's secure default applies (feature off). Full descriptions, JSON schemas and examples: [container platform README, section 5](../modules/container-platform/README.md#5-environment-variables-and-secrets).
+
+Shared:
+
+| Variable | Proposed `dev` value | Notes |
+|---|---|---|
+| `LOG_ANALYTICS_WORKSPACE_ID` | resource ID of the workspace | *Optional*. Diagnostics for the registry, environment and apps |
+
+**Container Registry — `containerRegistry`**. Name: `crpike<target.purpose>dev` + 6-char suffix.
+
+| Variable | Proposed `dev` value |
+|---|---|
+| `CONTAINER_REGISTRY_SKU` | `Standard` (`Premium` for private endpoint, IP rules, CMK, data endpoints, retention) |
+| `CONTAINER_REGISTRY_PUBLIC_NETWORK_ACCESS` | `Enabled` |
+| `CONTAINER_REGISTRY_ZONE_REDUNDANCY` | `false` |
+| `CONTAINER_REGISTRY_ROLE_ASSIGNMENTS` | *optional*, `[{"principalId":"<CI identity object id>","role":"AcrPush"}]` |
+| `CONTAINER_REGISTRY_ADMIN_USER_ENABLED`, `_ANONYMOUS_PULL_ENABLED`, `_ALLOWED_IP_RANGES`, `_NETWORK_RULE_BYPASS`, `_DATA_ENDPOINT_ENABLED`, `_ROLE_ASSIGNMENT_MODE`, `_POLICIES`, `_IDENTITY`, `_CUSTOMER_MANAGED_KEY`, `_PRIVATE_ENDPOINT` | *optional*, not set |
+
+**Container Apps environment — `containerAppsEnvironment`**. Name: `cae-pike-dev`; the module creates its delegated subnet `snet-<target.purpose>-cae`.
+
+| Variable | Proposed `dev` value |
+|---|---|
+| `CONTAINER_APPS_ENVIRONMENT_SUBNET_ADDRESS_PREFIX` | `10.40.8.0/27` |
+| `CONTAINER_APPS_ENVIRONMENT_INTERNAL` | `false` |
+| `CONTAINER_APPS_ENVIRONMENT_ZONE_REDUNDANT` | `false` |
+| `CONTAINER_APPS_ENVIRONMENT_WORKLOAD_PROFILES` | `[{"name":"Consumption","workloadProfileType":"Consumption"}]` |
+| `CONTAINER_APPS_ENVIRONMENT_PUBLIC_NETWORK_ACCESS` | `Enabled` |
+| `CONTAINER_APPS_ENVIRONMENT_PEER_ENCRYPTION`, `_MTLS`, `_IDENTITY_TYPE`, `_PRIVATE_ENDPOINT`, `_NFS_STORAGES` | *optional*, not set |
+
+**Container Apps — `containerAppBackend`, `containerAppFrontend`, `containerAppRuntime`, `containerAppPostgresql`**. Names: `ca-<target.workload>-<backend|frontend|runtime|psql>-dev` (max 32 characters). One generic module for all four.
+
+| Variable | Proposed `dev` value |
+|---|---|
+| `CONTAINER_APP_BACKEND_CONFIG` | single-line JSON app definition, see [examples](../modules/container-platform/container-apps/README.md#5-examples-per-purpose) |
+| `CONTAINER_APP_FRONTEND_CONFIG` | same |
+| `CONTAINER_APP_RUNTIME_CONFIG` | same |
+| `CONTAINER_APP_POSTGRESQL_CONFIG` | same |
 
 ---
 
@@ -241,7 +307,7 @@ PostgreSQL also checks that `POSTGRESQL_VERSION` and `POSTGRESQL_STORAGE_SIZE_GB
 | `VM_WINDOWS_MIN_MEMORY_GB` / `VM_WINDOWS_MIN_VCPUS` | `2` / `1` | Windows Server with Desktop Experience needs 2 GB. Use `1` for a Server Core image |
 | `VM_WINDOWS_SQL_MIN_MEMORY_GB` / `VM_WINDOWS_SQL_MIN_VCPUS` | `4` / `2` | Microsoft's recommended minimum for SQL Server |
 
-**Runner requirements:** VM prices come from the public Azure Retail Prices API (`https://prices.azure.com`), so the self-hosted runner needs outbound HTTPS to it. Without it, `auto` VM entries fail with a clear message, while explicit sizes are still checked for availability. The workflow identity needs read access to the subscription (`Microsoft.Compute/skus/read`, usage and PostgreSQL capabilities), which the *Reader* role covers.
+**Runner requirements:** VM prices come from the public Azure Retail Prices API (`https://prices.azure.com`), so the runner needs outbound HTTPS to it (GitHub-hosted runners have it). Without it, `auto` VM entries fail with a clear message, while explicit sizes are still checked for availability. The workflow identity needs read access to the subscription (`Microsoft.Compute/skus/read`, usage and PostgreSQL capabilities), which the *Reader* role covers.
 
 ---
 
@@ -291,3 +357,7 @@ PIM requests are submitted at subscription scope with `modules/access/pim/pim.bi
 | Azure OpenAI | `oaipikeappdev` + 6-char suffix |
 | VM (Windows + SQL) | `vm-pike-sap-app-sql-dev` (computer name `sapappsqldev`) |
 | PostgreSQL | `psql-pike-app-dev-` + 6-char suffix |
+| Container registry *(when enabled)* | `crpikeappdev` + 6-char suffix |
+| Container Apps environment *(when enabled)* | `cae-pike-dev`, subnet `snet-app-cae` |
+| Container Apps *(when enabled)* | `ca-platform-svc-backend-dev`, `ca-platform-svc-frontend-dev`, `ca-platform-svc-runtime-dev`, `ca-platform-svc-psql-dev` |
+| Recovery Services vault / VM backup policy *(when `resourceTargets.VM_Backup` = yes)* | `rsv-pike-app-dev` / `bkpol-vm-daily` |

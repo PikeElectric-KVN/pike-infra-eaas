@@ -15,8 +15,10 @@ inputs:
     description: >
       Plan mode. JSON array of entries
       {key, label, template, scope, deploymentName, values, variables, secrets, skipIfExistsType,
-      expectedName, dependsOn}. "secrets" maps a module parameter to a secret NAME supplied
-      through secure-values (NAME=value lines).
+      expectedName, dependsOn, optionalVariables, optionalSecrets}. "secrets" maps a module parameter
+      to a secret NAME supplied through secure-values (NAME=value lines). "optionalVariables" and
+      "optionalSecrets" map the same way, but a variable/secret that is not defined (or empty) is left
+      out, so the module parameter keeps its default value.
     required: false
     default: ''
   template:
@@ -207,6 +209,12 @@ runs:
                 }
                 resolved[p] = String(v).trim(); source[p] = `vars.${name}`;
               }
+              // Optional variables: not defined or empty -> parameter left out, so the module default applies.
+              for (const [p, name] of Object.entries(entry.optionalVariables || {})) {
+                const v = vars[name];
+                if (v === undefined || v === null || String(v).trim() === '') { core.info(`Optional variable '${name}' is not set; '${p}' keeps the module default.`); continue; }
+                mapped.add(p); resolved[p] = String(v).trim(); source[p] = `vars.${name}`;
+              }
               const secureParams = new Set();
               for (const [p, v] of Object.entries(entry.secureValues || {})) {
                 mapped.add(p); secureParams.add(p);
@@ -261,6 +269,25 @@ runs:
               }
               if (/storageAccount\.bicep$/i.test(template) && 'purpose' in resolved && !/^[a-z0-9]+$/.test(resolved.purpose)) {
                 errors.push(`Storage account purpose (${source.purpose}) must be lowercase letters and digits only - no spaces, no hyphens, no uppercase (found '${resolved.purpose}').`);
+              }
+              // VM backup (modules/compute/backup.bicep): rules Bicep cannot express, checked before What-If.
+              if (/compute\/backup\.bicep$/i.test(template)) {
+                if ('scheduleTime' in resolved && !/^([01]\d|2[0-3]):(00|30)$/.test(resolved.scheduleTime)) {
+                  errors.push(`Backup schedule time (${source.scheduleTime}) must be HH:mm on the hour or half hour, for example 01:00 or 22:30 (found '${resolved.scheduleTime}').`);
+                }
+                if (resolved.policyType === 'Standard' && /^\d+$/.test(resolved.instantRestoreDays || '') && parseInt(resolved.instantRestoreDays, 10) > 5) {
+                  errors.push(`Instant restore days (${source.instantRestoreDays}) can be at most 5 with policy type Standard; Enhanced allows up to 30.`);
+                }
+                if (resolved.crossRegionRestore === 'Enabled' && resolved.storageRedundancy !== 'GeoRedundant') {
+                  errors.push(`Cross Region Restore (${source.crossRegionRestore}) requires storage redundancy GeoRedundant (found '${resolved.storageRedundancy}').`);
+                }
+              }
+              // Azure Front Door: cross-references, SKU compatibility and ranges inside the FRONT_DOOR_* JSON variables.
+              if (/azure-front-door\/frontDoor\.bicep$/i.test(template) && !errors.length) {
+                const { validateFrontDoor } = require(path.join(process.env.GITHUB_WORKSPACE || process.cwd(), '.github/scripts/validate-front-door.js'));
+                const fd = validateFrontDoor(Object.fromEntries(Object.entries(params).map(([k, v]) => [k, v.value])));
+                for (const w of fd.warnings) core.warning(`Front Door: ${w}`);
+                errors.push(...fd.errors);
               }
               if (errors.length) throw new Error('Parameter validation failed:\n- ' + errors.join('\n- '));
 
@@ -403,6 +430,8 @@ runs:
               if (!r) {
                 const secureValues = {}, secretNames = {};
                 for (const [p, name] of Object.entries(entry.secrets || {})) { secureValues[p] = secretPool[name] || ''; secretNames[p] = name; }
+                // Optional secrets: only passed when the GitHub secret has a value; otherwise the module default applies.
+                for (const [p, name] of Object.entries(entry.optionalSecrets || {})) { if (secretPool[name]) { secureValues[p] = secretPool[name]; secretNames[p] = name; } }
                 r = await deployOne({ ...entry, secureValues, secretNames });
               }
               core.info(`Result: ${r.status}${r.error ? ' - ' + r.error : ''}`);

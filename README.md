@@ -251,6 +251,7 @@ pike-infra-eaas-new/
 │   ├── storage/storageAccount.bicep
 │   ├── security/keyvault.bicep
 │   ├── ai/openai.bicep
+│   ├── container-platform/             # Container Apps environment, ONE generic Container App, Container Registry
 │   └── access/
 │       ├── rbac/                       # subscription / resource group / resource scope
 │       └── pim/pim.bicep
@@ -294,7 +295,13 @@ pike-infra-eaas-new/
     "vmWindows": "yes",
     "vmLinux": "yes",
     "vmWindowsSql": "yes",
-    "postgresql": "yes"
+    "postgresql": "yes",
+    "VM_Backup": "yes",
+    "azureFrontDoor": {
+      "deploy": "no",
+      "endpoint": { "deploy": "yes" },
+      "waf": { "deploy": "yes" }
+    }
   },
   "accessRequests": {
     "rbac": { "request": "no", "requestorEmail": "<requestor email>" },
@@ -310,7 +317,9 @@ pike-infra-eaas-new/
 | `target.system` | lowercase token, e.g. `sap`, `okta`, `fleet` | VM names |
 | `target.purpose` | 2–11 lowercase letters/digits, no hyphens | Most resource names (it must also fit storage account and Key Vault limits) |
 | `target.location` | Azure region name, e.g. `eastus` | Deployment region |
-| `resourceTargets.<type>` | `yes` or `no` for **every** supported type; unknown keys fail | Which modules go into the plan |
+| `resourceTargets.<type>` | `yes` or `no` for **every** supported type; unknown keys fail. The container platform keys (`containerRegistry`, `containerAppsEnvironment`, `containerAppPostgresql`, `containerAppBackend`, `containerAppFrontend`, `containerAppRuntime`) are optional: missing = `no` | Which modules go into the plan |
+| `resourceTargets.VM_Backup` (optional) | `yes` or `no`; missing = `no`. Backup settings are `BACKUP_*` GitHub Environment variables, never `input.json` | With `yes` and at least one VM `yes`: one Recovery Services vault + policy before the VMs, and every VM in the run is protected. See [modules/compute/README.md](modules/compute/README.md) |
+| `resourceTargets.azureFrontDoor` (optional) | Object with `deploy`, `endpoint.deploy`, `waf.deploy` = `yes`/`no`; missing = no Front Door. Any other key fails: Front Door settings are `FRONT_DOOR_*` GitHub Environment variables | Azure Front Door profile, endpoint and WAF. See [modules/networking/azure-front-door/README.md](modules/networking/azure-front-door/README.md) |
 | `accessRequests.rbac` / `.pim` | `request` = `yes`/`no`; valid `requestorEmail` when `yes` | Triggers [access.yml](.github/workflows/access.yml) |
 
 Any error fails the `plan` job with a clear list of what is wrong. Nothing is deployed from an invalid file.
@@ -321,7 +330,7 @@ Any error fails the `plan` job with a clear list of what is wrong. Nothing is de
 
 **Workflow:** [.github/workflows/deploy.yml](.github/workflows/deploy.yml) — *PIKE Modular Azure Infrastructure Deployment*
 **Trigger:** manual `workflow_dispatch` (a Jira/API trigger is planned)
-**Runner:** `[self-hosted, X64, Windows]`
+**Runner:** `ubuntu-latest` (GitHub-hosted; Azure CLI, Node.js and PowerShell are preinstalled)
 **Permissions:** `contents: read`, `id-token: write` (OIDC)
 
 ### Job sequence
@@ -469,6 +478,9 @@ Solid arrows are hard prerequisites, which are added automatically. Dotted arrow
 | VM Windows / Linux / Windows-SQL | RG → VNet → Subnet | VNet + subnet `snet-<purpose>` for the NIC |
 | PostgreSQL (`postgresql`) | RG → VNet | VNet only; the module creates `snet-<purpose>-psql` |
 | Key Vault, Storage, Azure SQL, OpenAI | RG | — |
+| Container Registry (`containerRegistry`) | RG | `snet-<purpose>` only when its private endpoint is enabled |
+| Container Apps Environment (`containerAppsEnvironment`) | RG → VNet | VNet only; the module creates `snet-<purpose>-cae` |
+| Container Apps (`containerAppBackend`, `containerAppFrontend`, `containerAppRuntime`, `containerAppPostgresql`) | RG → VNet → Container Apps Environment | `cae-pike-<env>`; the registry and Key Vault when the app config uses them |
 
 **Created inside a module** (these are not separate `input.json` entries): the VM module creates its NIC `nic-<vm name>` (private IP only); the Application Gateway module creates the public IP `pip-agw-pike-<env>`; the PostgreSQL module creates a delegated subnet, a private DNS zone and a VNet link.
 
@@ -494,12 +506,16 @@ Solid arrows are hard prerequisites, which are added automatically. Dotted arrow
 | [networking/applicationGatewaySubnet.bicep](modules/networking/applicationGatewaySubnet.bicep) | App Gateway subnet | `snet-<purpose>-agw` |
 | [networking/applicationGateway.bicep](modules/networking/applicationGateway.bicep) | Application Gateway (L7) | Creates its public IP |
 | [loadbalancer/lb.bicep](modules/loadbalancer/lb.bicep) | Standard Load Balancer (L4) | Private frontend in `snet-<purpose>` |
-| [compute/vm.bicep](modules/compute/vm.bicep) | VM + NIC | One module for `windows`, `linux`, `windows-sql`; image from `VM_WINDOWS_IMAGE`, `VM_LINUX_IMAGE`, `VM_WINDOWS_SQL_IMAGE` |
+| [compute/vm.bicep](modules/compute/vm.bicep) | VM + NIC (+ backup protected item) | One module for `windows`, `linux`, `windows-sql`; image from `VM_WINDOWS_IMAGE`, `VM_LINUX_IMAGE`, `VM_WINDOWS_SQL_IMAGE`; protected by Azure Backup when `resourceTargets.VM_Backup` = `yes` |
+| [compute/backup.bicep](modules/compute/backup.bicep) | Recovery Services vault + VM backup policy | Deployed once before the VMs when `resourceTargets.VM_Backup` = `yes`; settings from `BACKUP_*` variables |
 | [database/sql.bicep](modules/database/sql.bicep) | Azure SQL server + database | Admin password from a secret |
 | [database/postgresql.bicep](modules/database/postgresql.bicep) | PostgreSQL Flexible Server | VNet-integrated, private DNS |
 | [storage/storageAccount.bicep](modules/storage/storageAccount.bicep) | Storage account + containers | Name without hyphens |
 | [security/keyvault.bicep](modules/security/keyvault.bicep) | Key Vault | RBAC authorization, purge protection |
 | [ai/openai.bicep](modules/ai/openai.bicep) | Azure OpenAI account | |
+| [container-platform/container-registry/containerRegistry.bicep](modules/container-platform/container-registry/containerRegistry.bicep) | Container registry | Private endpoint, ABAC, CMK, IP rules (Premium features optional). See [container-platform/README.md](modules/container-platform/README.md) |
+| [container-platform/container-apps/containerAppsEnvironment.bicep](modules/container-platform/container-apps/containerAppsEnvironment.bicep) | Container Apps environment | Own delegated subnet; internal/external, zone redundancy, workload profiles |
+| [container-platform/container-apps/containerApp.bicep](modules/container-platform/container-apps/containerApp.bicep) | Container App | **One module** for backend, frontend, runtime and PostgreSQL; app definition from `CONTAINER_APP_<ROLE>_CONFIG` |
 | [access/rbac/](modules/access/rbac/) | RBAC role assignment | Subscription, resource group or resource scope |
 | [access/pim/pim.bicep](modules/access/pim/pim.bicep) | PIM eligible assignment | |
 
@@ -528,6 +544,7 @@ flowchart LR
 | `VM_ADMIN_PASSWORD` | VM local administrator password |
 | `SQL_ADMIN_PASSWORD` | Azure SQL administrator password |
 | `POSTGRESQL_ADMIN_PASSWORD` | PostgreSQL administrator password |
+| `CONTAINER_APP_<ROLE>_SECRETS` (optional) | Secret values for a Container App that cannot come from Key Vault |
 
 All non-secret variables, with their current values, are listed in [docs/github-environment-variables.md](docs/github-environment-variables.md).
 
@@ -561,11 +578,14 @@ Names are built **inside the modules** from the `target` tokens. They are determ
 | Subnet | `snet-<purpose>` | `snet-app` |
 | NSG / Route table | `nsg-pike-<purpose>-<env>` / `rt-pike-<purpose>-<env>` | `nsg-pike-app-dev` |
 | VM | `vm-pike-<system>-<purpose>-<win\|lnx\|sql>-<env>` | `vm-pike-sap-app-win-dev` |
+| Recovery Services vault / VM backup policy | `rsv-pike-<purpose>-<env>` / `bkpol-vm-daily` | `rsv-pike-app-dev` |
 | Storage account | `stpike<purpose><env><suffix>` (lowercase, no hyphens, ≤ 24) | `stpikeappdev` + 6 chars |
 | Key Vault | `kvpike<purpose><env><suffix>` (lowercase, no hyphens, ≤ 24) | `kvpikeappdev` + 6 chars |
 | Azure SQL server | `sql-<workload>-<env>-<suffix>` (≤ 63) | `sql-platform-svc-dev-` + 6 chars |
 | PostgreSQL | `psql-pike-<purpose>-<env>-<suffix>` (≤ 63) | `psql-pike-app-dev-` + 6 chars |
 | Azure OpenAI | `oaipike<purpose><env><suffix>` (lowercase, no hyphens, ≤ 64) | `oaipikeappdev` + 6 chars |
+| Container registry | `crpike<purpose><env><suffix>` (lowercase, no hyphens, ≤ 50) | `crpikeappdev` + 6 chars |
+| Container Apps environment / app | `cae-pike-<env>` / `ca-<workload>-<role>-<env>` (≤ 32) | `cae-pike-dev` / `ca-platform-svc-backend-dev` |
 
 The PIKE naming standard (all 37 resource types) is in [docs/resource-naming-standard.md](docs/resource-naming-standard.md).
 
@@ -592,7 +612,7 @@ Download artifacts from **Actions → select the run → Artifacts**.
 
 1. Edit [input.json](input.json): set `environment`, the `target` tokens and `yes`/`no` for each resource. (Later, Jira automation will generate this file.)
 2. Check that the matching GitHub Environment has its secrets and variables. See [docs/github-environment-variables.md](docs/github-environment-variables.md).
-3. Make sure the Windows self-hosted runner is online and has the Azure CLI installed.
+3. Make sure Azure OIDC is set up for this repository: an Entra app registration (or managed identity) with a federated credential for `repo:<owner>/<repo>:environment:<env>`, and its IDs in the `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID` secrets. The jobs run on GitHub-hosted `ubuntu-latest` runners, so no runner needs to be installed.
 4. Go to **Actions → PIKE Modular Azure Infrastructure Deployment → Run workflow** and pick the branch.
 5. Check the **plan** summary to see what will be deployed and why.
 6. Follow the What-If output and the result of each entry in the `deploy` job.
@@ -612,7 +632,7 @@ Download artifacts from **Actions → select the run → Artifacts**.
 | Monitoring | — | LogicMonitor integration (TBD) |
 | Region / SKU availability | The `deploy` job checks VM and PostgreSQL SKUs against the selected subscription at run time. `auto` picks the lowest-cost available SKU; explicit SKUs are checked before deployment ([.github/scripts/select-skus.js](.github/scripts/select-skus.js)) | Add the same check for Azure OpenAI |
 | Multiple instances of one type | One instance per resource type per run | Extend the schema only if needed, keeping it backward-compatible |
-| Resource types | 16 deployable types (see [naming standard](docs/resource-naming-standard.md) for the 37 in the standard) | Add modules only when approved |
+| Resource types | 22 deployable types, including the container platform, plus optional VM backup (`resourceTargets.VM_Backup`) and Azure Front Door (`resourceTargets.azureFrontDoor`) (see [naming standard](docs/resource-naming-standard.md) for the 37 in the standard) | Add modules only when approved |
 
 ---
 
@@ -625,19 +645,22 @@ Download artifacts from **Actions → select the run → Artifacts**.
 - [docs/PIM/](docs/PIM/) — PIM guides
 - [CLAUDE.md](CLAUDE.md) — repository standards
 
-**Module READMEs** (resource explanation, dependencies, parameters, SKUs):
+**Module READMEs** (resource explanation, dependencies, parameters, GitHub Environment variables, SKUs):
 
 | Module | README |
 |---|---|
 | Resource group | [modules/RG/README.md](modules/RG/README.md) |
 | Networking (VNet, subnet, NSG, route table, App Gateway + subnet) | [modules/networking/README.md](modules/networking/README.md) |
 | Load balancer | [modules/loadbalancer/README.md](modules/loadbalancer/README.md) |
-| Virtual machines (Windows, Linux, Windows-SQL) — **SKU / disk availability** | [modules/compute/README.md](modules/compute/README.md) |
+| Virtual machines (Windows, Linux, Windows-SQL) — **SKU / disk availability, Azure Backup** | [modules/compute/README.md](modules/compute/README.md) |
 | PostgreSQL Flexible Server — **SKU availability, region note** | [modules/database/README-postgresql.md](modules/database/README-postgresql.md) |
 | Azure SQL | [modules/database/README-sql.md](modules/database/README-sql.md) |
 | Storage account | [modules/storage/README.md](modules/storage/README.md) |
 | Key Vault | [modules/security/README.md](modules/security/README.md) |
 | Azure OpenAI — **SKU / region availability** | [modules/ai/README.md](modules/ai/README.md) |
+| App Service (Web App) | [modules/appservice/README.md](modules/appservice/README.md) |
+| Container platform (registry, Container Apps environment, apps) | [modules/container-platform/README.md](modules/container-platform/README.md) |
+| Azure Front Door | [modules/networking/azure-front-door/README.md](modules/networking/azure-front-door/README.md) |
 | RBAC | [modules/access/rbac/README.md](modules/access/rbac/README.md) |
 | PIM | [modules/access/pim/README.md](modules/access/pim/README.md) |
 

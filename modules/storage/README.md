@@ -80,6 +80,25 @@ The exact name is printed in the run summary and in the inventory CSV (`deployed
 | `containerPublicAccess` | `STORAGE_ACCOUNT_CONTAINER_PUBLIC_ACCESS` | `None` | `None` / `Blob` / `Container` |
 | `environmentName`, `workload`, `purpose`, `location`, `tags` | `input.json` / `RESOURCE_TAGS` | | |
 
+## GitHub Environment variables
+
+Set these in **GitHub → Settings → Environments → `<env>` → Environment variables**. Each environment (`dev`, `qa`, `uat`, `prod`) has its own values; JSON values go on a **single line**. Read only when `resourceTargets.storageAccount` = `yes`. A required variable that is missing fails the entry with the variable's name.
+
+| Variable | Required | `dev` value | Notes |
+|---|---|---|---|
+| `STORAGE_ACCOUNT_SKU` | Yes | `Standard_LRS` | |
+| `STORAGE_ACCOUNT_KIND` | Yes | `StorageV2` | |
+| `STORAGE_ACCOUNT_ACCESS_TIER` | Yes | `Hot` | `Hot` / `Cool` |
+| `STORAGE_ACCOUNT_MIN_TLS_VERSION` | Yes | `TLS1_2` | |
+| `STORAGE_ACCOUNT_HTTPS_ONLY` | Yes | `true` | |
+| `STORAGE_ACCOUNT_ALLOW_BLOB_PUBLIC_ACCESS` | Yes | `false` | |
+| `STORAGE_ACCOUNT_ALLOW_SHARED_KEY_ACCESS` | Yes | `true` | |
+| `STORAGE_ACCOUNT_PUBLIC_NETWORK_ACCESS` | Yes | `Enabled` | `Enabled` / `Disabled` |
+| `STORAGE_ACCOUNT_CONTAINER_NAMES` | Yes | `["appdata"]` | JSON array |
+| `STORAGE_ACCOUNT_BLOB_SERVICE_NAME` | Yes | `default` | Must be `default` |
+| `STORAGE_ACCOUNT_CONTAINER_PUBLIC_ACCESS` | Yes | `None` | `None` / `Blob` / `Container` |
+| `RESOURCE_TAGS` | Yes | `{"owner":"<owner>","cost-center":"<cost-center>","data-class":"<data-class>","ManagedBy":"Bicep"}` | Must contain `owner`, `cost-center`, `data-class`; the module adds `env` and `workload` |
+
 ## Outputs
 
 | Output | Description |

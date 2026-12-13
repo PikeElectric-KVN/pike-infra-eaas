@@ -9,7 +9,7 @@ permissions:
 jobs:
   validate:
     name: Validation (Bicep lint and zizmor)
-    runs-on: [self-hosted, X64, Windows]
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -22,9 +22,11 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $bicep = Join-Path $env:RUNNER_TEMP "bicep.exe"
-          Invoke-WebRequest -Uri "https://github.com/Azure/bicep/releases/latest/download/bicep-win-x64.exe" -OutFile $bicep
+          # Linux x64 build for the GitHub-hosted ubuntu-latest runner.
+          $bicep = Join-Path $env:RUNNER_TEMP "bicep"
+          Invoke-WebRequest -Uri "https://github.com/Azure/bicep/releases/latest/download/bicep-linux-x64" -OutFile $bicep
           if (-not (Test-Path -LiteralPath $bicep)) { throw "Bicep CLI download failed." }
+          chmod +x $bicep
           "BICEP_CLI_PATH=$bicep" | Add-Content $env:GITHUB_ENV
           & $bicep --version
           if ($LASTEXITCODE -ne 0) { throw "Bicep CLI verification failed." }
@@ -106,15 +108,19 @@ jobs:
               Accept = "application/vnd.github+json"
               "User-Agent" = "PIKE-validation"
             }
-            $asset = $release.assets | Where-Object { $_.name -eq "zizmor-x86_64-pc-windows-msvc.zip" } | Select-Object -First 1
-            if ($null -eq $asset) { throw "Windows x64 zizmor release asset not found." }
-            $zip = Join-Path $env:RUNNER_TEMP "zizmor.zip"
+            # Linux x64 build for the GitHub-hosted ubuntu-latest runner.
+            $asset = $release.assets | Where-Object { $_.name -match '^zizmor-x86_64-unknown-linux-(gnu|musl)\.tar\.gz$' } | Select-Object -First 1
+            if ($null -eq $asset) { throw "Linux x64 zizmor release asset not found." }
+            $archive = Join-Path $env:RUNNER_TEMP "zizmor.tar.gz"
             $dest = Join-Path $env:RUNNER_TEMP "zizmor"
-            Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $zip
+            Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $archive
             if (Test-Path $dest) { Remove-Item $dest -Recurse -Force }
-            Expand-Archive -Path $zip -DestinationPath $dest -Force
-            $exe = Get-ChildItem $dest -Filter "zizmor.exe" -Recurse -File | Select-Object -First 1
-            if ($null -eq $exe) { throw "zizmor.exe was not found in the downloaded archive." }
+            New-Item -ItemType Directory -Path $dest -Force | Out-Null
+            tar -xzf $archive -C $dest
+            if ($LASTEXITCODE -ne 0) { throw "zizmor archive could not be extracted." }
+            $exe = Get-ChildItem $dest -Filter "zizmor" -Recurse -File | Select-Object -First 1
+            if ($null -eq $exe) { throw "zizmor was not found in the downloaded archive." }
+            chmod +x $exe.FullName
             # Findings are written to JSON but do not make the scan step fail.
             # Real scanner/runtime errors still return a non-zero exit code.
             $result = & $exe.FullName --no-exit-codes --format=json-v1 .github/workflows 2> (Join-Path $reportDir "zizmor-stderr.txt")
