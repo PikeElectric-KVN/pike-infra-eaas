@@ -67,7 +67,7 @@ jobs:
   rbac:
     name: RBAC role assignment
     if: ${{ inputs.rbac == 'yes' }}
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, X64, Windows]
     environment: ${{ inputs.environment }}
     outputs:
       status: ${{ steps.deploy.outputs.status || 'Failed' }}
@@ -132,7 +132,7 @@ jobs:
     needs: rbac
     # Runs after the RBAC job (or when it was not requested), never in parallel with it.
     if: ${{ !cancelled() && inputs.pim == 'yes' }}
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, X64, Windows]
     environment: ${{ inputs.environment }}
     outputs:
       status: ${{ steps.deploy.outputs.status || 'Failed' }}

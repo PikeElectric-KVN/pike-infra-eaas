@@ -330,7 +330,7 @@ Any error fails the `plan` job with a clear list of what is wrong. Nothing is de
 
 **Workflow:** [.github/workflows/deploy.yml](.github/workflows/deploy.yml) — *PIKE Modular Azure Infrastructure Deployment*
 **Trigger:** manual `workflow_dispatch` (a Jira/API trigger is planned)
-**Runner:** `ubuntu-latest` (GitHub-hosted; Azure CLI, Node.js and PowerShell are preinstalled)
+**Runner:** `[self-hosted, X64, Windows]`
 **Permissions:** `contents: read`, `id-token: write` (OIDC)
 
 ### Job sequence
@@ -613,7 +613,7 @@ Download artifacts from **Actions → select the run → Artifacts**.
 
 1. Edit [input.json](input.json): set `environment`, the `target` tokens and `yes`/`no` for each resource. (Later, Jira automation will generate this file.)
 2. Check that the matching GitHub Environment has its secrets and variables. See [docs/github-environment-variables.md](docs/github-environment-variables.md).
-3. Make sure Azure OIDC is set up for this repository: an Entra app registration (or managed identity) with a federated credential for `repo:<owner>/<repo>:environment:<env>`, and its IDs in the `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID` secrets. The jobs run on GitHub-hosted `ubuntu-latest` runners, so no runner needs to be installed.
+3. Make sure the Windows self-hosted runner is online and has the Azure CLI installed.
 4. Go to **Actions → PIKE Modular Azure Infrastructure Deployment → Run workflow** and pick the branch.
 5. Check the **plan** summary to see what will be deployed and why.
 6. Follow the What-If output and the result of each entry in the `deploy` job.

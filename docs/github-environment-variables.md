@@ -358,7 +358,7 @@ PostgreSQL also checks that `POSTGRESQL_VERSION` and `POSTGRESQL_STORAGE_SIZE_GB
 | `VM_WINDOWS_MIN_MEMORY_GB` / `VM_WINDOWS_MIN_VCPUS` | `2` / `1` | Windows Server with Desktop Experience needs 2 GB. Use `1` for a Server Core image |
 | `VM_WINDOWS_SQL_MIN_MEMORY_GB` / `VM_WINDOWS_SQL_MIN_VCPUS` | `4` / `2` | Microsoft's recommended minimum for SQL Server |
 
-**Runner requirements:** VM prices come from the public Azure Retail Prices API (`https://prices.azure.com`), so the runner needs outbound HTTPS to it (GitHub-hosted runners have it). Without it, `auto` VM entries fail with a clear message, while explicit sizes are still checked for availability. The workflow identity needs read access to the subscription (`Microsoft.Compute/skus/read`, usage and PostgreSQL capabilities), which the *Reader* role covers.
+**Runner requirements:** VM prices come from the public Azure Retail Prices API (`https://prices.azure.com`), so the self-hosted runner needs outbound HTTPS to it. Without it, `auto` VM entries fail with a clear message, while explicit sizes are still checked for availability. The workflow identity needs read access to the subscription (`Microsoft.Compute/skus/read`, usage and PostgreSQL capabilities), which the *Reader* role covers.
 
 ---
 

@@ -32,7 +32,7 @@ jobs:
 
   plan:
     name: Read input.json and build deployment plan
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, X64, Windows]
     needs: prechecks
     outputs:
       environment: ${{ steps.read.outputs.environment }}
@@ -526,7 +526,7 @@ jobs:
 
   context:
     name: Azure login and environment context
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, X64, Windows]
     needs: plan
     environment: ${{ needs.plan.outputs.environment }}
     outputs:
@@ -578,7 +578,7 @@ jobs:
 
   deploy:
     name: Deploy resources (sequential plan)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, X64, Windows]
     needs: [plan, context]
     if: ${{ !cancelled() && needs.context.result == 'success' && needs.plan.outputs.deploy-count != '0' }}
     environment: ${{ needs.plan.outputs.environment }}
@@ -656,7 +656,7 @@ jobs:
 
   inventory:
     name: Deployment inventory CSV
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, X64, Windows]
     needs: [plan, context, deploy, access-management]
     if: ${{ always() }}
     steps:

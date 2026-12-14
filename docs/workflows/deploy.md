@@ -19,7 +19,7 @@ This document explains the deployment workflow and its integration with the reus
 
 ## 1. Overall execution flow
 
-The workflow starts manually through workflow_dispatch. It runs on GitHub-hosted `ubuntu-latest` runners. The reusable validation workflow is a prerequisite, followed by Azure authentication and the infrastructure deployment jobs.
+The workflow starts manually through workflow_dispatch. It runs on a self-hosted Windows x64 runner. The reusable validation workflow is a prerequisite, followed by Azure authentication and the infrastructure deployment jobs.
 
 ```mermaid
 flowchart TD
@@ -59,7 +59,7 @@ The arrows represent YAML job dependencies. Note that the deployment jobs use an
 | `workflow_dispatch` | The workflow is started manually from GitHub Actions. |
 | `contents: read` | Allows the workflow to read repository content. |
 | `id-token: write` | Allows GitHub Actions to request an OIDC token for Azure federated authentication. |
-| `runs-on: ubuntu-latest` | Runs the job on a GitHub-hosted Ubuntu runner (Azure CLI, Node.js and PowerShell preinstalled). |
+| `runs-on: [self-hosted, X64, Windows]` | Selects the registered Windows x64 self-hosted runner. |
 | `needs` | Defines job dependencies and scheduling order. |
 | `environment: dev` | Associates the job with the GitHub dev environment and its secrets/protection rules. |
 | `actions/checkout@v4` | Checks out the repository into the runner workspace. |
@@ -541,7 +541,7 @@ Because `access.yml` declares `workflow_call`, GitHub runs it as a reusable work
 **What access.yml currently does**
 
 - Declares `workflow_call` and accepts an optional `environment` input, defaulting to `dev`.
-- Runs on a GitHub-hosted `ubuntu-latest` runner, checks out the repository and authenticates to Azure using OIDC.
+- Runs on the self-hosted Windows x64 runner, checks out the repository and authenticates to Azure using OIDC.
 - Reads root `input.json` and processes the RBAC arrays `rbac.subscriptionAccess`, `rbac.resourceGroupAccess` and `rbac.resourceAccess`.
 - Resolves a principal from `principalId` or looks it up using `principalEmail` and `principalType` (User, Group or ServicePrincipal).
 - Runs RBAC Bicep deployments for subscription, resource-group and supported resource scopes, with What-If before create.
