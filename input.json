@@ -1,9 +1,9 @@
 {
   "environment": "dev",
   "target": {
-    "workload": "platform-svc",
+    "workload": "shared-infra",
     "system": "sap",
-    "purpose": "app",
+    "purpose": "test",
     "location": "eastus"
   },
   "resourceTargets": {
