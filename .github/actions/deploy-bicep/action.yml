@@ -15,7 +15,8 @@ inputs:
     description: >
       Plan mode. JSON array of entries
       {key, label, template, scope, deploymentName, values, variables, secrets, skipIfExistsType,
-      expectedName, dependsOn, optionalVariables, optionalSecrets}. "secrets" maps a module parameter
+      expectedName, dependsOn, orderedAfter, optionalVariables, optionalSecrets}. An entry is skipped when one of
+      its dependsOn entries failed; orderedAfter entries only set the order and never block. "secrets" maps a module parameter
       to a secret NAME supplied through secure-values (NAME=value lines). "optionalVariables" and
       "optionalSecrets" map the same way, but a variable/secret that is not defined (or empty) is left
       out, so the module parameter keeps its default value.
@@ -423,6 +424,9 @@ runs:
                     error: `Not deployed because prerequisite ${badPrereqs.join(', ')} did not succeed.` };
               core.warning(`${entry.label || entry.key}: ${r.error}`);
             } else {
+              // Ordering-only links (orderedAfter) never block: report a failed one and deploy anyway.
+              const failedOrigins = (entry.orderedAfter || []).filter(d => byKey[d] && (byKey[d].status === 'Failed' || byKey[d].blocked));
+              if (failedOrigins.length) core.warning(`${entry.label || entry.key}: deployed although ${failedOrigins.join(', ')} did not succeed; anything pointing at them stays unhealthy until they are fixed.`);
               try { await refreshLogin(); }
               catch (err) {
                 r = { key: entry.key, status: 'Failed', resourceName: '', resourceId: '', parameters: {}, error: summarize(err.message) };

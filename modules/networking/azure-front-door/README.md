@@ -352,7 +352,7 @@ node .github/scripts/validate-front-door.js modules/networking/azure-front-door/
 | `resourceTargets.azureFrontDoor.waf.deploy` | `yes` / `no` | `no` | WAF policy and security policy |
 | `"deploy"` on items inside the variables | `yes` / `no` | `yes` | Leaves single origin groups, origins, routes, domains or rule sets out |
 
-Front Door needs only the resource group (added automatically). When App Service, storage or Container Apps are in the same run, Front Door is deployed after them; if one of them fails, Front Door is blocked so it never points at a missing origin.
+Front Door needs only the resource group (added automatically). When App Service, storage or Container Apps are in the same run, Front Door is deployed **after** them, so their origins exist first. A failed origin resource does **not** block Front Door: an origin is only a host name, so Front Door is deployed anyway, the run shows a warning (*deployed although … did not succeed*), and that origin is reported unhealthy until it answers. The run itself still fails because of the failed resource.
 
 ## 10. Environment variables actually consumed
 
@@ -529,7 +529,8 @@ For the existing OIDC deployment identity. **Contributor on the resource group**
 | Entry fails: `… is invalid: …JSON…` | A JSON variable is not valid JSON | Store single-line JSON; validate locally with the script in section 8 |
 | Entry fails with a validator message (`originGroup … is not defined`, `privateLink requires … Premium`, `priority must be 100 or higher`, …) | Configuration error | Fix the named key; nothing reached Azure |
 | Warning: `routes … are not deployed` | `endpoint.deploy` = `no` | Expected; set it to `yes` to publish routes |
-| Front Door entry *blocked* | An origin resource in the same run (App Service, storage, Container Apps) failed | Fix that resource; Front Door deploys on the next run |
+| Warning: *Azure Front Door: deployed although … did not succeed* | An origin resource in the same run (App Service, storage, Container Apps) failed; Front Door was deployed anyway | Fix that resource and re-run; the origin turns healthy once it answers |
+| Front Door entry *blocked* | The resource group failed (its only hard prerequisite) | Fix the resource group error |
 | `Conflict` / `another operation is in progress` | Parallel changes to the same profile (another purpose or a portal change) | Re-run; the module already serializes routes, origins and rules |
 | Endpoint returns 404 | No route matches, or the route's domain is not associated | Check `patternsToMatch`, `linkToDefaultDomain` and `customDomains` |
 | 502 / 503 from Front Door | Origin unhealthy, wrong host header, certificate name mismatch, Private Link pending | Check `FrontDoorHealthProbeLog`, `hostHeader`, approve the Private Link connection |

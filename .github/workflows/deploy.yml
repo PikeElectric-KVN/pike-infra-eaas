@@ -455,10 +455,12 @@ jobs:
               containerApp('containerAppFrontend', 'frontend', 'FRONTEND', 'Frontend', []),
               containerApp('containerAppRuntime', 'runtime', 'RUNTIME', 'Runtime', []),
               // Azure Front Door: input.json resourceTargets.azureFrontDoor (flags), settings from FRONT_DOOR_* variables. Listed
-              // last and ordered after the usual origins, so an origin deployed in the same run exists first.
+              // last and ordered after the usual origins, so an origin deployed in the same run exists first. afterBlocks: false
+              // -> a failed origin (App Service, storage, Container App) does NOT block Front Door: an origin is only a host
+              // name, so Front Door deploys and reports that origin unhealthy until it answers. The run still fails for the origin.
               { key: 'frontDoor', label: 'Azure Front Door', short: 'afd',
                 template: 'modules/networking/azure-front-door/frontDoor.bicep', type: 'Microsoft.Cdn/profiles', requires: ['resourceGroup'],
-                after: ['storageAccount', 'appService', 'containerAppBackend', 'containerAppFrontend', 'containerAppRuntime'],
+                after: ['storageAccount', 'appService', 'containerAppBackend', 'containerAppFrontend', 'containerAppRuntime'], afterBlocks: false,
                 values: { ...tok('environmentName', 'workload', 'purpose'), deployEndpoint: fdFlags.endpoint === 'yes', deployWaf: fdFlags.waf === 'yes' },
                 variables: { skuName: 'FRONT_DOOR_SKU', tags: 'RESOURCE_TAGS' },
                 optionalVariables: { originResponseTimeoutSeconds: 'FRONT_DOOR_RESPONSE_TIMEOUT_SECONDS', originGroups: 'FRONT_DOOR_ORIGIN_GROUPS',
@@ -500,7 +502,10 @@ jobs:
                 // Auto-added prerequisites are only created when missing (the resource group is always applied).
                 skipIfExistsType: (c.alwaysSkipIfExists || (auto && c.key !== 'resourceGroup')) ? c.type : '',
                 expectedName: c.expectedName || '',
-                dependsOn: [...c.requires, ...(c.after || []).filter(d => reason[d])],
+                // dependsOn blocks the entry when one of them fails. "after" links block too, unless the entry sets
+                // afterBlocks: false; then they only order the entry (orderedAfter) and a failure is reported as a warning.
+                dependsOn: [...c.requires, ...(c.afterBlocks === false ? [] : (c.after || []).filter(d => reason[d]))],
+                orderedAfter: c.afterBlocks === false ? (c.after || []).filter(d => reason[d]) : [],
                 reason: reason[c.key], autoAdded: auto
               };
             });

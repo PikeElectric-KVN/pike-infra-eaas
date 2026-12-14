@@ -490,6 +490,7 @@ Solid arrows are hard prerequisites, which are added automatically. Dotted arrow
 - The **resource group** is always applied. This is safe because it is idempotent: same name, location and tags.
 - An existing **VNet** is never re-applied, so subnets created later are not removed.
 - If an entry **fails**, every entry that depends on it is `Skipped`, with the failed prerequisite named. Independent entries still run.
+- **Exception: Azure Front Door.** It is ordered after App Service, storage and the Container Apps, but a failure of one of them does **not** skip it: Front Door is deployed with a warning, and that origin stays unhealthy until it is fixed. Only a failed resource group blocks Front Door.
 - The run is marked **failed** if anything failed or was blocked, and the inventory CSV is still produced.
 
 ---
