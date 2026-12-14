@@ -33,6 +33,7 @@ flowchart LR
 | Direction | Resource | Notes |
 |---|---|---|
 | **Needs** | Resource group | No network dependency |
+| **Needed by** | Every Container App | Added to the plan automatically (created only if missing) when any `containerApp*` target is `yes`, even with `keyVault` = `no` |
 | **Uses** | Entra tenant | `tenantId` defaults to the tenant of the deployment |
 | **Not created** | Role assignments / access policies, private endpoint | With `enableRbacAuthorization: true`, nobody can read secrets until a data-plane role such as *Key Vault Secrets User* is assigned |
 

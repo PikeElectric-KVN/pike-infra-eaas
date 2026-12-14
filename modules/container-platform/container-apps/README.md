@@ -54,6 +54,19 @@ Set these in **GitHub → Settings → Environments → `<env>` → Environment 
 
 ---
 
+## Dependencies added automatically
+
+Every Container App has two hard prerequisites, added to the plan automatically (like the resource group) when they are `no` in `input.json`, and created only if they do not exist yet:
+
+| Prerequisite | Chain | Why |
+|---|---|---|
+| Container Apps environment `cae-pike-<env>` | Resource group → VNet → environment | Every app runs in it |
+| Key Vault `kvpike<purpose><env><suffix>` | Resource group → Key Vault | App secrets are read from it (`{keyVault}` references with `"useDeployedKeyVault": true`) |
+
+The Key Vault uses the `KEY_VAULT_*` variables (see [modules/security/README.md](../../security/README.md#github-environment-variables)), so they must be set whenever a Container App is `yes`. With `KEY_VAULT_RBAC_AUTHORIZATION=true`, the app identity gets *Key Vault Secrets User* automatically. **The secrets themselves are not created by the pipeline:** add every secret an app references (for example `database-url`, `runtime-key`) to the vault before that app deploys, or the app's revision fails to start.
+
+---
+
 ## Prerequisite: allow the deployment identity to assign roles
 
 Each Container App gets a managed identity, and [containerApp.bicep](containerApp.bicep) grants it **AcrPull** on the deployed registry (and **Key Vault Secrets User** on the deployed Key Vault when the app reads Key Vault secrets). Creating these role assignments needs `Microsoft.Authorization/roleAssignments/write`, which **Contributor does not include**. Without it, every Container App entry fails at What-If with:

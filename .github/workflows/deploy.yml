@@ -258,7 +258,10 @@ jobs:
                 vmBackup: [{ label: 'Recovery Services vault (VM backup)', name: BACKUP_VAULT, min: 2, max: 50, re: /^[A-Za-z][A-Za-z0-9-]*[A-Za-z0-9]$/, chars: 'letters, digits and hyphens; start with a letter; end with a letter/digit' }]
               };
               const nameRows = [];
-              for (const key of ['resourceGroup', ...TARGETS.filter(k => k !== 'resourceGroup' && targets[k] === 'yes'), ...(backupPlanned ? ['vmBackup'] : []), ...(fdPlanned ? ['frontDoor'] : [])]) {
+              // The Key Vault is also checked when a Container App will add it automatically.
+              const caPlanned = ['containerAppPostgresql', 'containerAppBackend', 'containerAppFrontend', 'containerAppRuntime'].some(k => targets[k] === 'yes');
+              const kvAuto = caPlanned && targets.keyVault !== 'yes';
+              for (const key of ['resourceGroup', ...TARGETS.filter(k => k !== 'resourceGroup' && targets[k] === 'yes'), ...(kvAuto ? ['keyVault'] : []), ...(backupPlanned ? ['vmBackup'] : []), ...(fdPlanned ? ['frontDoor'] : [])]) {
                 for (const r of NAME_RULES[key] || []) {
                   const suffix = r.suffix || 0;
                   const length = r.name.length + suffix;
@@ -292,10 +295,12 @@ jobs:
             });
             // One generic module serves every Container App purpose (as vm.bicep serves every VM type). The whole app
             // definition is one JSON GitHub Environment variable; GitHub-held secret values are an optional GitHub secret.
+            // The Key Vault is a hard prerequisite of every Container App (like the resource group): when an app is "yes"
+            // and keyVault is "no", the vault is added to the plan automatically and created only if it does not exist.
             const containerApp = (key, role, varName, label, after) => ({
               key, label: `Container App - ${label}`, short: `ca${role}`, moduleSuffix: ` (${role})`,
               template: 'modules/container-platform/container-apps/containerApp.bicep', type: 'Microsoft.App/containerApps',
-              requires: ['containerAppsEnvironment'], after: ['keyVault', 'containerRegistry', ...after],
+              requires: ['containerAppsEnvironment', 'keyVault'], after: ['containerRegistry', ...after],
               values: { appRole: role, ...tok('environmentName', 'workload', 'location', 'purpose') },
               variables: { app: `CONTAINER_APP_${varName}_CONFIG`, tags: 'RESOURCE_TAGS' },
               optionalVariables: { diagnosticWorkspaceId: 'LOG_ANALYTICS_WORKSPACE_ID' },

@@ -111,7 +111,7 @@ flowchart LR
 | 10 List of Azure resource modules | ✅ Implemented | [modules/](modules/) holds VM, SQL, PostgreSQL, storage, networking, Key Vault, OpenAI, load balancer, application gateway, RBAC and PIM modules. |
 | 11 GitHub Actions: validate, resolve config, select modules, deploy with Bicep | ✅ Implemented | [deploy.yml](.github/workflows/deploy.yml), [validate-workflows.yml](.github/workflows/validate-workflows.yml), [deploy-bicep action](.github/actions/deploy-bicep/action.yml). |
 | 12 Azure target: subscription, RG, VNet/subnet, region | ✅ Implemented | Subscription = the GitHub Environment's secrets; region = `target.location`; RG `rg-<workload>-<env>` is created or re-applied. |
-| 4 "Build foundation vs use existing" | 🟡 Partly | Missing prerequisites (RG, VNet, subnet) are added to the plan and created **only if they do not exist yet**. Existing ones are reused and not changed. |
+| 4 "Build foundation vs use existing" | 🟡 Partly | Missing prerequisites (RG, VNet, subnet, the Container Apps environment and, for Container Apps, the Key Vault) are added to the plan and created **only if they do not exist yet**. Existing ones are reused and not changed. |
 | 13 Mandatory tagging | 🟡 Partly | Enforced today: `env`, `workload` (added by modules) plus `owner`, `cost-center`, `data-class` (required in `RESOURCE_TAGS`). Blueprint tags such as Project ID, Fin ID, business criticality are not enforced yet. |
 | 14 Deployment result | ✅ Implemented | CSV inventory artifact with status, name and resource ID for every entry, uploaded on every run. |
 | 15–16 Update Jira and notify requester | 🔜 Planned | Not in this repository. |
@@ -480,7 +480,7 @@ Solid arrows are hard prerequisites, which are added automatically. Dotted arrow
 | Key Vault, Storage, Azure SQL, OpenAI | RG | — |
 | Container Registry (`containerRegistry`) | RG | `snet-<purpose>` only when its private endpoint is enabled |
 | Container Apps Environment (`containerAppsEnvironment`) | RG → VNet | VNet only; the module creates `snet-<purpose>-cae` |
-| Container Apps (`containerAppBackend`, `containerAppFrontend`, `containerAppRuntime`, `containerAppPostgresql`) | RG → VNet → Container Apps Environment | `cae-pike-<env>`; the registry and Key Vault when the app config uses them |
+| Container Apps (`containerAppBackend`, `containerAppFrontend`, `containerAppRuntime`, `containerAppPostgresql`) | RG → VNet → Container Apps Environment, **and** RG → Key Vault | `cae-pike-<env>` and the Key Vault; the registry when the app config uses it. The Key Vault is always added for a Container App, even when `keyVault` is `no` |
 
 **Created inside a module** (these are not separate `input.json` entries): the VM module creates its NIC `nic-<vm name>` (private IP only); the Application Gateway module creates the public IP `pip-agw-pike-<env>`; the PostgreSQL module creates a delegated subnet, a private DNS zone and a VNet link.
 

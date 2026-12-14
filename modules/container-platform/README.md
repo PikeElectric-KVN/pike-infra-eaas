@@ -131,12 +131,13 @@ flowchart TB
 |---|---|---|---|---|
 | `containerRegistry` | `containerRegistry.bicep` | Resource group | `subnet` (private endpoint subnet) | `vnet-pike-<env>` / `snet-<purpose>` only when the private endpoint is enabled |
 | `containerAppsEnvironment` | `containerAppsEnvironment.bicep` | Resource group → VNet | `subnet` | `vnet-pike-<env>`; creates `snet-<purpose>-cae` |
-| `containerAppPostgresql` | `containerApp.bicep` (`appRole=psql`) | … → Container Apps environment | `keyVault`, `containerRegistry` | `cae-pike-<env>`, registry and Key Vault when the app config asks for them |
-| `containerAppBackend` | `containerApp.bicep` (`appRole=backend`) | … → Container Apps environment | `keyVault`, `containerRegistry`, `postgresql`, `containerAppPostgresql` | same |
-| `containerAppFrontend` | `containerApp.bicep` (`appRole=frontend`) | … → Container Apps environment | `keyVault`, `containerRegistry` | same |
-| `containerAppRuntime` | `containerApp.bicep` (`appRole=runtime`) | … → Container Apps environment | `keyVault`, `containerRegistry` | same |
+| `containerAppPostgresql` | `containerApp.bicep` (`appRole=psql`) | … → Container Apps environment; Resource group → **Key Vault** | `containerRegistry` | `cae-pike-<env>`, registry and Key Vault when the app config asks for them |
+| `containerAppBackend` | `containerApp.bicep` (`appRole=backend`) | … → Container Apps environment; Resource group → **Key Vault** | `containerRegistry`, `postgresql`, `containerAppPostgresql` | same |
+| `containerAppFrontend` | `containerApp.bicep` (`appRole=frontend`) | … → Container Apps environment; Resource group → **Key Vault** | `containerRegistry` | same |
+| `containerAppRuntime` | `containerApp.bicep` (`appRole=runtime`) | … → Container Apps environment; Resource group → **Key Vault** | `containerRegistry` | same |
 
 - An **auto-added** environment (an app is `yes`, `containerAppsEnvironment` is `no`) is created only if it does not exist yet. An existing one is not re-applied. This is the standard behaviour of the plan for every prerequisite.
+- The **Key Vault is a hard prerequisite of every Container App**, like the resource group: when any app is `yes` and `keyVault` is `no`, the plan adds the `keyVault` entry automatically (settings from the `KEY_VAULT_*` variables, so they must be set) and creates the vault only if it does not exist yet. Its name is checked in the plan job like any requested resource. A failed Key Vault blocks every app.
 - If an entry fails, only the entries that depend on it are skipped. A failed backend does **not** block the frontend or runtime; a failed environment blocks every app; a failed registry blocks the apps that are ordered after it.
 
 ---
