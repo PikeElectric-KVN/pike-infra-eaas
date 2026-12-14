@@ -202,6 +202,18 @@ Every resource now gets the same tags (`RESOURCE_TAGS` plus `env` and `workload`
 ### VM backup — `input.json` → `resourceTargets.VM_Backup`
 `modules/compute/backup.bicep` (vault `rsv-pike-<target.purpose>-<env>`, policy `bkpol-vm-daily`). Deployed only when `resourceTargets.VM_Backup` = `yes` and at least one VM is `yes`; `input.json` holds only that flag. All settings are variables; no secret is needed. Details, allowed values and examples: [modules/compute/README.md](../modules/compute/README.md).
 
+**When it is triggered**
+
+| `input.json` | Plan |
+|---|---|
+| `"VM_Backup": "yes"` and no VM `yes` | Nothing is deployed for backup; the plan shows a notice |
+| `"VM_Backup": "yes"` + `"vmWindows": "yes"` (or `vmLinux` / `vmWindowsSql`) | `resourceGroup` *(auto)* → `virtualNetwork` *(auto)* → `subnet` *(auto)* → **`vmBackup`** → every VM that is `yes`, each protected by the policy |
+| `"VM_Backup": "no"` | No vault; VMs deploy without protection |
+
+Variables needed for that run: the six required `BACKUP_*` below, `RESOURCE_TAGS`, the VM variables above (shared five + `VM_<TYPE>_IMAGE`, secret `VM_ADMIN_PASSWORD`), and the VNet and subnet variables of the auto-added prerequisites (`VNET_ADDRESS_PREFIXES`, `VNET_DNS_SERVERS`, `SUBNET_*`) — they are validated even when those resources already exist.
+
+The vault is created with soft delete **AlwaysON** (the Recovery Services API 2026-07-01 rejects anything else), so a vault that protected a VM cannot be deleted at once: stop protection, delete the backup data, and wait for the soft-delete retention to end.
+
 | Variable | `dev` value | Required | Notes |
 |---|---|---|---|
 | `BACKUP_STORAGE_REDUNDANCY` | *not set yet* (suggested `LocallyRedundant`) | yes | `LocallyRedundant` / `GeoRedundant` / `ZoneRedundant`; fixed once a VM is protected |
@@ -270,14 +282,53 @@ Shared:
 | `CONTAINER_APPS_ENVIRONMENT_PUBLIC_NETWORK_ACCESS` | `Enabled` |
 | `CONTAINER_APPS_ENVIRONMENT_PEER_ENCRYPTION`, `_MTLS`, `_IDENTITY_TYPE`, `_PRIVATE_ENDPOINT`, `_NFS_STORAGES` | *optional*, not set |
 
-**Container Apps — `containerAppBackend`, `containerAppFrontend`, `containerAppRuntime`, `containerAppPostgresql`**. Names: `ca-<target.workload>-<backend|frontend|runtime|psql>-dev` (max 32 characters). One generic module for all four.
+**Container Apps — `containerAppPostgresql`, `containerAppBackend`, `containerAppFrontend`, `containerAppRuntime`**. Names: `ca-<target.workload>-<psql|backend|frontend|runtime>-dev` (max 32 characters). One generic module for all four ([container-apps README](../modules/container-platform/container-apps/README.md)).
 
-| Variable | Proposed `dev` value |
-|---|---|
-| `CONTAINER_APP_BACKEND_CONFIG` | single-line JSON app definition, see [examples](../modules/container-platform/container-apps/README.md#5-examples-per-purpose) |
-| `CONTAINER_APP_FRONTEND_CONFIG` | same |
-| `CONTAINER_APP_RUNTIME_CONFIG` | same |
-| `CONTAINER_APP_POSTGRESQL_CONFIG` | same |
+*What one app = `yes` triggers*
+
+`resourceGroup` *(auto)* → `virtualNetwork` *(auto)* → `keyVault` *(auto)* → `containerAppsEnvironment` *(auto)* → **the app**. *(auto)* = added automatically and created only if it does not exist yet. Several apps `yes` share one environment and one Key Vault. Ordering links: every app waits for `containerRegistry` when it is `yes` (a failed registry blocks the apps); the backend also waits for `postgresql` / `containerAppPostgresql`.
+
+*Everything a Container Apps run needs*
+
+| Name | Kind | Required | Comes from | Notes |
+|---|---|---|---|---|
+| `RESOURCE_TAGS` | Variable | yes | resource group, all modules | |
+| `VNET_ADDRESS_PREFIXES`, `VNET_DNS_SERVERS` | Variable | yes | auto-added VNet | The environment's subnet is carved from it |
+| `KEY_VAULT_SKU`, `_SKU_FAMILY`, `_RBAC_AUTHORIZATION`, `_PURGE_PROTECTION`, `_SOFT_DELETE_RETENTION_DAYS`, `_PUBLIC_NETWORK_ACCESS` | Variable | yes | **auto-added Key Vault** | Same values as the [Key Vault section](#key-vault--keyvault); needed even when the vault exists. `_RBAC_AUTHORIZATION` must be `true` (the apps get *Key Vault Secrets User*) |
+| `CONTAINER_APPS_ENVIRONMENT_SUBNET_ADDRESS_PREFIX`, `_INTERNAL`, `_ZONE_REDUNDANT`, `_WORKLOAD_PROFILES`, `_PUBLIC_NETWORK_ACCESS` | Variable | yes | auto-added environment | Values in the table above |
+| `CONTAINER_REGISTRY_SKU`, `_PUBLIC_NETWORK_ACCESS`, `_ZONE_REDUNDANCY` | Variable | when `containerRegistry` = yes | registry | Needed for `"registry":{"useDeployedRegistry":true}` |
+| `CONTAINER_APP_<ROLE>_CONFIG` | Variable | yes, per app | the app | `<ROLE>` = `POSTGRESQL`, `BACKEND`, `FRONTEND`, `RUNTIME`. Single-line JSON (see below) |
+| `CONTAINER_APP_<ROLE>_SECRETS` | **Secret** | no | the app | JSON **object** of name → value, e.g. `{"postgres-password":"<value>"}`. Must start with `{`; a plain string fails validation |
+| `LOG_ANALYTICS_WORKSPACE_ID` | Variable | no | environment, registry | Diagnostics |
+
+*`CONTAINER_APP_<ROLE>_CONFIG` format* (one line; full schema in [section 3 of the README](../modules/container-platform/container-apps/README.md#3-app-configuration-container_app_role_config), tested examples in [section 5](../modules/container-platform/container-apps/README.md#5-examples-per-purpose)):
+
+```json
+{"registry":{"useDeployedRegistry":true},"keyVault":{"useDeployedKeyVault":true},"containers":[{"name":"backend","image":"{registry}/pike-backend:1.0.0","resources":{"cpu":0.5,"memory":"1Gi"},"env":[{"name":"DATABASE_URL","secretRef":"database-url"}]}],"ingress":{"external":true,"targetPort":8000},"secrets":[{"name":"database-url","keyVaultUrl":"{keyVault}/secrets/database-url","identity":"created"}]}
+```
+
+`{registry}` and `{keyVault}` are replaced with the registry login server and vault URL of this resource group.
+
+*Before the first successful Container Apps run (outside GitHub)*
+
+1. **Role-assignment permission** for the deployment identity (service principal of the GitHub OIDC app): *Role Based Access Control Administrator* on the resource group, constrained to **AcrPull** and **Key Vault Secrets User** for **Service principals**. Without it every app fails with `roleAssignments/write` denied. Steps: [container-apps README](../modules/container-platform/container-apps/README.md#prerequisite-allow-the-deployment-identity-to-assign-roles).
+2. **Key Vault secrets** the configs reference (`database-url`, `runtime-key`, …): add them after the vault exists; needs *Key Vault Secrets Officer* for whoever adds them.
+3. **Images** in the registry: `az acr import --name <registry> --source docker.io/library/postgres:16-alpine --image postgres:16-alpine`, and push the application images (`pike-backend`, `pike-frontend`, `pike-runtime`).
+
+### Azure Front Door — `input.json` → `resourceTargets.azureFrontDoor`
+`modules/networking/azure-front-door/frontDoor.bicep`. Triggered by `"azureFrontDoor": {"deploy": "yes", ...}`: `resourceGroup` *(auto)* → **`frontDoor`**. `endpoint.deploy` and `waf.deploy` only change what is created. Ordered after `storageAccount`, `appService` and the Container Apps when they are in the run, but **not blocked** when they fail (a warning is shown). Details: [Front Door README](../modules/networking/azure-front-door/README.md).
+
+| Variable | Required | Notes |
+|---|---|---|
+| `FRONT_DOOR_SKU` | yes | `Standard_AzureFrontDoor` / `Premium_AzureFrontDoor` |
+| `RESOURCE_TAGS` | yes | |
+| `FRONT_DOOR_ORIGIN_GROUPS` | no | JSON **array**, single line, plain `"` quotes (no `\"`) |
+| `FRONT_DOOR_ROUTES` | no | JSON array |
+| `FRONT_DOOR_CUSTOM_DOMAINS` | no | JSON array; the domain must be one you own (DNS validation) |
+| `FRONT_DOOR_RULE_SETS` | no | JSON array |
+| `FRONT_DOOR_WAF_POLICY` | no | JSON object; used when `waf.deploy` = yes |
+| `FRONT_DOOR_RESPONSE_TIMEOUT_SECONDS` | no | 16–240 |
+| `LOG_ANALYTICS_WORKSPACE_ID` | no | Diagnostics |
 
 ---
 

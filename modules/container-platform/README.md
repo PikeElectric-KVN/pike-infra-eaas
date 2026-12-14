@@ -239,6 +239,20 @@ Plan built from this file: `resourceGroup → virtualNetwork → subnet → keyV
 
 ---
 
+## 4a. Resource targets and what they trigger
+
+*(auto)* = prerequisite added automatically, created only if missing; its variables are still required (validation and What-If). Per-module details: [container-registry](container-registry/README.md#resource-targets-and-what-they-trigger), [container-apps](container-apps/README.md#resource-targets-and-what-they-trigger).
+
+| `resourceTargets` key = `yes` | Plan entries triggered (deployment order) | Variables and secrets needed |
+|---|---|---|
+| `containerRegistry` | `resourceGroup` *(auto)* → **`containerRegistry`** | `RESOURCE_TAGS`; `CONTAINER_REGISTRY_SKU`, `_PUBLIC_NETWORK_ACCESS`, `_ZONE_REDUNDANCY` |
+| `containerAppsEnvironment` | `resourceGroup` *(auto)* → `virtualNetwork` *(auto)* → **`containerAppsEnvironment`** | `RESOURCE_TAGS`; `VNET_ADDRESS_PREFIXES`, `VNET_DNS_SERVERS`; `CONTAINER_APPS_ENVIRONMENT_*` required (5) |
+| `containerAppPostgresql` / `Backend` / `Frontend` / `Runtime` | `resourceGroup` *(auto)* → `virtualNetwork` *(auto)* → `keyVault` *(auto)* → `containerAppsEnvironment` *(auto)* → **the app** | the above + `KEY_VAULT_*` (6); `CONTAINER_APP_<ROLE>_CONFIG`; optional secret `CONTAINER_APP_<ROLE>_SECRETS` |
+
+Apps are ordered after `containerRegistry` when it is `yes` (a failed registry blocks them); the backend also after `postgresql` / `containerAppPostgresql`.
+
+---
+
 ## 5. Environment variables and secrets
 
 All values are set in **GitHub → Settings → Environments → `<env>`**. JSON values go on a **single line**. "Optional" variables can be left undefined: the module default shown applies.

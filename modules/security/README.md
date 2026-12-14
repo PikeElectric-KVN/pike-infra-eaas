@@ -81,6 +81,18 @@ The exact name is printed in the run summary and in the inventory CSV (`deployed
 | `tenantId` | default `tenant().tenantId` | | |
 | `environmentName`, `workload`, `purpose`, `location`, `tags` | `input.json` / `RESOURCE_TAGS` | | |
 
+## Resource targets and what they trigger
+
+Setting a key to `yes` in `input.json` → `resourceTargets` adds these entries to the deployment plan, in this order (computed from the plan job in [deploy.yml](../../.github/workflows/deploy.yml)). *(auto)* = prerequisite added automatically: it is created only if it does not exist yet (the resource group is always applied). **The variables of an auto-added prerequisite are still required**, because the pipeline validates its parameters and runs What-If before deciding to skip it. `RESOURCE_TAGS` is needed by every run.
+
+| `resourceTargets` key = `yes` | Plan entries triggered (deployment order) | Variables and secrets needed |
+|---|---|---|
+| `keyVault` | `resourceGroup` *(auto)* → **`keyVault`** | `RESOURCE_TAGS`; `KEY_VAULT_*` (6) |
+
+The Key Vault is also added automatically *(auto)* whenever any Container App (`containerAppPostgresql`, `containerAppBackend`, `containerAppFrontend`, `containerAppRuntime`) is `yes`, so the `KEY_VAULT_*` variables are needed for Container Apps too.
+
+---
+
 ## GitHub Environment variables
 
 Set these in **GitHub → Settings → Environments → `<env>` → Environment variables**. Each environment (`dev`, `qa`, `uat`, `prod`) has its own values; JSON values go on a **single line**. Read only when `resourceTargets.keyVault` = `yes`. A required variable that is missing fails the entry with the variable's name.

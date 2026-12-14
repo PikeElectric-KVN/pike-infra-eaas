@@ -55,6 +55,17 @@ flowchart TD
 
 ---
 
+## Input key and what it triggers
+
+This is **not** a `resourceTargets` key: it adds no entry to the deployment plan. `accessRequests.rbac.request` = `yes` starts the **Access management** job ([deploy.yml](../../../.github/workflows/deploy.yml) → [access.yml](../../../.github/workflows/access.yml)) after the deploy job. It is skipped only when the resource group entry (`rg-<workload>-<env>`) failed. With every `resourceTargets` key `no`, the plan still contains the resource group, so the job can run on its own.
+
+| `input.json` | Triggers | Variables needed |
+|---|---|---|
+| `accessRequests.rbac.request` = `yes` + `requestorEmail` | Access management job → `RBAC_resource_group.bicep`, `RBAC_subscription.bicep` or `RBAC_resource.bicep` (chosen by `RBAC_SCOPE`) | `RBAC_SCOPE`, `RBAC_READER_ROLE_DEFINITION_ID`; `RBAC_STORAGE_ACCOUNT_NAME` when `RBAC_SCOPE` = `storageAccount` (the storage account must exist: set `storageAccount` = yes in the same or an earlier run) |
+| `accessRequests.rbac.request` = `no` | Nothing | — |
+
+---
+
 ## Dependencies
 
 | `RBAC_SCOPE` | Must already exist | How to make sure |

@@ -48,6 +48,18 @@ flowchart LR
 
 ---
 
+## Resource targets and what they trigger
+
+Setting a key to `yes` in `input.json` → `resourceTargets` adds these entries to the deployment plan, in this order (computed from the plan job in [deploy.yml](../../../.github/workflows/deploy.yml)). *(auto)* = prerequisite added automatically: it is created only if it does not exist yet (the resource group is always applied). **The variables of an auto-added prerequisite are still required**, because the pipeline validates its parameters and runs What-If before deciding to skip it. `RESOURCE_TAGS` is needed by every run.
+
+| `resourceTargets` key = `yes` | Plan entries triggered (deployment order) | Variables and secrets needed |
+|---|---|---|
+| `containerRegistry` | `resourceGroup` *(auto)* → **`containerRegistry`** | `RESOURCE_TAGS`; `CONTAINER_REGISTRY_SKU`, `_PUBLIC_NETWORK_ACCESS`, `_ZONE_REDUNDANCY` |
+
+When Container Apps are in the same run, they are deployed after the registry (ordering link): a failed registry blocks the apps.
+
+---
+
 ## GitHub Environment variables
 
 Set these in **GitHub → Settings → Environments → `<env>` → Environment variables**. Each environment (`dev`, `qa`, `uat`, `prod`) has its own values; JSON values go on a **single line**. Read only when `resourceTargets.containerRegistry` = `yes`. Optional variables can be left undefined: the module default applies. A required variable that is missing fails the entry with the variable's name.

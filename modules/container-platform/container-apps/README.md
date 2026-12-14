@@ -22,6 +22,24 @@ flowchart LR
 
 ---
 
+## Resource targets and what they trigger
+
+Setting a key to `yes` in `input.json` → `resourceTargets` adds these entries to the deployment plan, in this order (computed from the plan job in [deploy.yml](../../../.github/workflows/deploy.yml)). *(auto)* = prerequisite added automatically: it is created only if it does not exist yet (the resource group is always applied). **The variables of an auto-added prerequisite are still required**, because the pipeline validates its parameters and runs What-If before deciding to skip it. `RESOURCE_TAGS` is needed by every run.
+
+| `resourceTargets` key = `yes` | Plan entries triggered (deployment order) | Variables and secrets needed |
+|---|---|---|
+| `containerAppsEnvironment` | `resourceGroup` *(auto)* → `virtualNetwork` *(auto)* → **`containerAppsEnvironment`** | `RESOURCE_TAGS`; `VNET_ADDRESS_PREFIXES`, `VNET_DNS_SERVERS`; `CONTAINER_APPS_ENVIRONMENT_*` required (5) |
+| `containerAppPostgresql` | `resourceGroup` *(auto)* → `virtualNetwork` *(auto)* → `keyVault` *(auto)* → `containerAppsEnvironment` *(auto)* → **`containerAppPostgresql`** | `RESOURCE_TAGS`; `VNET_ADDRESS_PREFIXES`, `VNET_DNS_SERVERS`; `KEY_VAULT_*` (6); `CONTAINER_APPS_ENVIRONMENT_*` required (5); `CONTAINER_APP_POSTGRESQL_CONFIG`; optional secret `CONTAINER_APP_POSTGRESQL_SECRETS` |
+| `containerAppBackend` | `resourceGroup` *(auto)* → `virtualNetwork` *(auto)* → `keyVault` *(auto)* → `containerAppsEnvironment` *(auto)* → **`containerAppBackend`** | `RESOURCE_TAGS`; `VNET_ADDRESS_PREFIXES`, `VNET_DNS_SERVERS`; `KEY_VAULT_*` (6); `CONTAINER_APPS_ENVIRONMENT_*` required (5); `CONTAINER_APP_BACKEND_CONFIG`; optional secret `CONTAINER_APP_BACKEND_SECRETS` |
+| `containerAppFrontend` | `resourceGroup` *(auto)* → `virtualNetwork` *(auto)* → `keyVault` *(auto)* → `containerAppsEnvironment` *(auto)* → **`containerAppFrontend`** | `RESOURCE_TAGS`; `VNET_ADDRESS_PREFIXES`, `VNET_DNS_SERVERS`; `KEY_VAULT_*` (6); `CONTAINER_APPS_ENVIRONMENT_*` required (5); `CONTAINER_APP_FRONTEND_CONFIG`; optional secret `CONTAINER_APP_FRONTEND_SECRETS` |
+| `containerAppRuntime` | `resourceGroup` *(auto)* → `virtualNetwork` *(auto)* → `keyVault` *(auto)* → `containerAppsEnvironment` *(auto)* → **`containerAppRuntime`** | `RESOURCE_TAGS`; `VNET_ADDRESS_PREFIXES`, `VNET_DNS_SERVERS`; `KEY_VAULT_*` (6); `CONTAINER_APPS_ENVIRONMENT_*` required (5); `CONTAINER_APP_RUNTIME_CONFIG`; optional secret `CONTAINER_APP_RUNTIME_SECRETS` |
+
+- Every app adds the **Container Apps environment** and the **Key Vault** automatically (see [Dependencies added automatically](#dependencies-added-automatically)).
+- Ordering links (not prerequisites): every app comes after `containerRegistry`; the backend also comes after `postgresql` and `containerAppPostgresql`. A failed registry blocks the apps; a failed PostgreSQL app blocks the backend only.
+- Several apps `yes` = one environment and one Key Vault, shared.
+
+---
+
 ## GitHub Environment variables and secrets
 
 Set these in **GitHub → Settings → Environments → `<env>` → Environment variables**. Each environment (`dev`, `qa`, `uat`, `prod`) has its own values; JSON values go on a **single line**. Read only when the matching `resourceTargets` key is `yes`. Optional variables can be left undefined: the module default applies. A required variable that is missing fails the entry with the variable's name.

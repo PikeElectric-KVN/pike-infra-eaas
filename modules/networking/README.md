@@ -175,6 +175,25 @@ Outputs include `publicIpAddress`.
 
 ---
 
+## Resource targets and what they trigger
+
+Setting a key to `yes` in `input.json` → `resourceTargets` adds these entries to the deployment plan, in this order (computed from the plan job in [deploy.yml](../../.github/workflows/deploy.yml)). *(auto)* = prerequisite added automatically: it is created only if it does not exist yet (the resource group is always applied). **The variables of an auto-added prerequisite are still required**, because the pipeline validates its parameters and runs What-If before deciding to skip it. `RESOURCE_TAGS` is needed by every run.
+
+| `resourceTargets` key = `yes` | Plan entries triggered (deployment order) | Variables and secrets needed |
+|---|---|---|
+| `virtualNetwork` | `resourceGroup` *(auto)* → **`virtualNetwork`** | `RESOURCE_TAGS`; `VNET_ADDRESS_PREFIXES`, `VNET_DNS_SERVERS` |
+| `subnet` | `resourceGroup` *(auto)* → `virtualNetwork` *(auto)* → **`subnet`** | `RESOURCE_TAGS`; `VNET_ADDRESS_PREFIXES`, `VNET_DNS_SERVERS`; `SUBNET_ADDRESS_PREFIX`, `SUBNET_SERVICE_ENDPOINTS`, `SUBNET_PRIVATE_ENDPOINT_NETWORK_POLICIES`, `SUBNET_PRIVATE_LINK_SERVICE_NETWORK_POLICIES` |
+| `networkSecurityGroup` | `resourceGroup` *(auto)* → **`networkSecurityGroup`** | `RESOURCE_TAGS`; `NSG_SECURITY_RULES` |
+| `routeTable` | `resourceGroup` *(auto)* → **`routeTable`** | `RESOURCE_TAGS`; `ROUTE_TABLE_ROUTES`, `ROUTE_TABLE_DISABLE_BGP_PROPAGATION` |
+| `applicationGatewaySubnet` | `resourceGroup` *(auto)* → `virtualNetwork` *(auto)* → **`applicationGatewaySubnet`** | `RESOURCE_TAGS`; `VNET_ADDRESS_PREFIXES`, `VNET_DNS_SERVERS`; `APP_GATEWAY_SUBNET_ADDRESS_PREFIX` |
+| `applicationGateway` | `resourceGroup` *(auto)* → `virtualNetwork` *(auto)* → `applicationGatewaySubnet` *(auto)* → **`applicationGateway`** | `RESOURCE_TAGS`; `VNET_ADDRESS_PREFIXES`, `VNET_DNS_SERVERS`; `APP_GATEWAY_SUBNET_ADDRESS_PREFIX`; `APP_GATEWAY_*` (11) |
+
+- The subnet is associated with the NSG and the route table only when `networkSecurityGroup` / `routeTable` are also `yes` (ordering link, not a prerequisite).
+- An existing VNet is never re-applied, even when `virtualNetwork` is `yes`, so subnets created later are not removed.
+- Azure Front Door (`resourceTargets.azureFrontDoor`) is described in [azure-front-door/README.md](azure-front-door/README.md#resource-targets-and-what-they-trigger).
+
+---
+
 ## GitHub Environment variables
 
 Set these in **GitHub → Settings → Environments → `<env>` → Environment variables**. Each environment (`dev`, `qa`, `uat`, `prod`) has its own values; JSON values go on a **single line**. Each module's variables are read only when its `resourceTargets` key is `yes`, or when it is added automatically as a prerequisite. A required variable that is missing fails the entry with the variable's name.

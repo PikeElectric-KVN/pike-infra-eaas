@@ -57,6 +57,16 @@ flowchart LR
 | `minimumTlsVersion` | `AZURE_SQL_MIN_TLS_VERSION` | `1.2` | |
 | `environmentName`, `workload`, `purpose`, `location`, `tags` | `input.json` / `RESOURCE_TAGS` | | |
 
+## Resource targets and what they trigger
+
+Setting a key to `yes` in `input.json` → `resourceTargets` adds these entries to the deployment plan, in this order (computed from the plan job in [deploy.yml](../../.github/workflows/deploy.yml)). *(auto)* = prerequisite added automatically: it is created only if it does not exist yet (the resource group is always applied). **The variables of an auto-added prerequisite are still required**, because the pipeline validates its parameters and runs What-If before deciding to skip it. `RESOURCE_TAGS` is needed by every run.
+
+| `resourceTargets` key = `yes` | Plan entries triggered (deployment order) | Variables and secrets needed |
+|---|---|---|
+| `sqlDatabase` | `resourceGroup` *(auto)* → **`sqlDatabase`** | `RESOURCE_TAGS`; `AZURE_SQL_*` (8); secret `SQL_ADMIN_PASSWORD` |
+
+---
+
 ## GitHub Environment variables and secrets
 
 Set these in **GitHub → Settings → Environments → `<env>` → Environment variables**. Each environment (`dev`, `qa`, `uat`, `prod`) has its own values; JSON values go on a **single line**. Read only when `resourceTargets.sqlDatabase` = `yes`. A required variable that is missing fails the entry with the variable's name.

@@ -354,6 +354,17 @@ node .github/scripts/validate-front-door.js modules/networking/azure-front-door/
 
 Front Door needs only the resource group (added automatically). When App Service, storage or Container Apps are in the same run, Front Door is deployed **after** them, so their origins exist first. A failed origin resource does **not** block Front Door: an origin is only a host name, so Front Door is deployed anyway, the run shows a warning (*deployed although … did not succeed*), and that origin is reported unhealthy until it answers. The run itself still fails because of the failed resource.
 
+### Resource targets and what they trigger
+
+Setting a key to `yes` in `input.json` → `resourceTargets` adds these entries to the deployment plan, in this order (computed from the plan job in [deploy.yml](../../../.github/workflows/deploy.yml)). *(auto)* = prerequisite added automatically: it is created only if it does not exist yet (the resource group is always applied). **The variables of an auto-added prerequisite are still required**, because the pipeline validates its parameters and runs What-If before deciding to skip it. `RESOURCE_TAGS` is needed by every run.
+
+| `resourceTargets` key = `yes` | Plan entries triggered (deployment order) | Variables and secrets needed |
+|---|---|---|
+| `azureFrontDoor` | `resourceGroup` *(auto)* → **`frontDoor`** | `RESOURCE_TAGS`; `FRONT_DOOR_SKU` (other `FRONT_DOOR_*` optional) |
+
+- `resourceTargets.azureFrontDoor` is an object: `deploy` adds the entry; `endpoint.deploy` and `waf.deploy` only change what the module creates.
+- Ordered after `storageAccount`, `appService` and the Container Apps when they are in the same run, but **not blocked** by their failure (see section 9).
+
 ## 10. Environment variables actually consumed
 
 **New variables introduced by this module** (Settings → Environments → `<env>` → Environment variables):

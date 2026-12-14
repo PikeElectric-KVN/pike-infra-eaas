@@ -50,6 +50,18 @@ flowchart LR
 | `location` | string | `input.json` → `target.location` | Azure region, e.g. `eastus` |
 | `tags` | object | GitHub variable `RESOURCE_TAGS` | Must contain `owner`, `cost-center`, `data-class`; the module adds `env` and `workload` |
 
+## Resource targets and what they trigger
+
+Setting a key to `yes` in `input.json` → `resourceTargets` adds these entries to the deployment plan, in this order (computed from the plan job in [deploy.yml](../../.github/workflows/deploy.yml)). *(auto)* = prerequisite added automatically: it is created only if it does not exist yet (the resource group is always applied). **The variables of an auto-added prerequisite are still required**, because the pipeline validates its parameters and runs What-If before deciding to skip it. `RESOURCE_TAGS` is needed by every run.
+
+| `resourceTargets` key = `yes` | Plan entries triggered (deployment order) | Variables and secrets needed |
+|---|---|---|
+| `resourceGroup` | **`resourceGroup`** | `RESOURCE_TAGS` |
+
+The resource group is also added to every plan as the first entry, whatever else is `yes`.
+
+---
+
 ## GitHub Environment variables
 
 Set these in **GitHub → Settings → Environments → `<env>` → Environment variables**. Each environment (`dev`, `qa`, `uat`, `prod`) has its own values; JSON values go on a **single line**. The resource group is always in the plan, so these are always read. A required variable that is missing fails the entry with the variable's name.

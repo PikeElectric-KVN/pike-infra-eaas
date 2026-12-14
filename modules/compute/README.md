@@ -73,6 +73,22 @@ The three VM types are separate plan entries (in the order Windows → Linux →
 
 The VM is protected only when `backupVaultName` **and** a policy (`backupPolicyName` or `backupPolicyId`) are set. With the defaults (all empty) the VM deploys exactly as before, without backup. The vault and policy must already exist in the same resource group: `deploy.yml` deploys [backup.bicep](backup.bicep) first. `vm.bicep` itself never creates a vault or a policy.
 
+## Resource targets and what they trigger
+
+Setting a key to `yes` in `input.json` → `resourceTargets` adds these entries to the deployment plan, in this order (computed from the plan job in [deploy.yml](../../.github/workflows/deploy.yml)). *(auto)* = prerequisite added automatically: it is created only if it does not exist yet (the resource group is always applied). **The variables of an auto-added prerequisite are still required**, because the pipeline validates its parameters and runs What-If before deciding to skip it. `RESOURCE_TAGS` is needed by every run.
+
+| `resourceTargets` key = `yes` | Plan entries triggered (deployment order) | Variables and secrets needed |
+|---|---|---|
+| `vmWindows` | `resourceGroup` *(auto)* → `virtualNetwork` *(auto)* → `subnet` *(auto)* → **`vmWindows`** | `RESOURCE_TAGS`; `VNET_ADDRESS_PREFIXES`, `VNET_DNS_SERVERS`; `SUBNET_ADDRESS_PREFIX`, `SUBNET_SERVICE_ENDPOINTS`, `SUBNET_PRIVATE_ENDPOINT_NETWORK_POLICIES`, `SUBNET_PRIVATE_LINK_SERVICE_NETWORK_POLICIES`; `VM_*` shared (5), `VM_WINDOWS_IMAGE` (`VM_WINDOWS_SIZE` optional); secret `VM_ADMIN_PASSWORD` |
+| `vmLinux` | `resourceGroup` *(auto)* → `virtualNetwork` *(auto)* → `subnet` *(auto)* → **`vmLinux`** | `RESOURCE_TAGS`; `VNET_ADDRESS_PREFIXES`, `VNET_DNS_SERVERS`; `SUBNET_ADDRESS_PREFIX`, `SUBNET_SERVICE_ENDPOINTS`, `SUBNET_PRIVATE_ENDPOINT_NETWORK_POLICIES`, `SUBNET_PRIVATE_LINK_SERVICE_NETWORK_POLICIES`; `VM_*` shared (5), `VM_LINUX_IMAGE` (`VM_LINUX_SIZE` optional); secret `VM_ADMIN_PASSWORD` |
+| `vmWindowsSql` | `resourceGroup` *(auto)* → `virtualNetwork` *(auto)* → `subnet` *(auto)* → **`vmWindowsSql`** | `RESOURCE_TAGS`; `VNET_ADDRESS_PREFIXES`, `VNET_DNS_SERVERS`; `SUBNET_ADDRESS_PREFIX`, `SUBNET_SERVICE_ENDPOINTS`, `SUBNET_PRIVATE_ENDPOINT_NETWORK_POLICIES`, `SUBNET_PRIVATE_LINK_SERVICE_NETWORK_POLICIES`; `VM_*` shared (5), `VM_WINDOWS_SQL_IMAGE` (`VM_WINDOWS_SQL_SIZE` optional); secret `VM_ADMIN_PASSWORD` |
+| `VM_Backup` | `resourceGroup` *(auto)* → `virtualNetwork` *(auto)* → `subnet` *(auto)* → **`vmBackup`** → every VM that is `yes` | `RESOURCE_TAGS`; `VNET_ADDRESS_PREFIXES`, `VNET_DNS_SERVERS`; `SUBNET_ADDRESS_PREFIX`, `SUBNET_SERVICE_ENDPOINTS`, `SUBNET_PRIVATE_ENDPOINT_NETWORK_POLICIES`, `SUBNET_PRIVATE_LINK_SERVICE_NETWORK_POLICIES`; `BACKUP_*` required (6); the VM variables above |
+
+- `VM_Backup` = `yes` **on its own triggers nothing**: the vault and policy are planned only when at least one VM is also `yes` (the plan shows a notice). With a VM, the vault comes before the VMs and every VM in the run is protected.
+- The three VM types share the subnet; each one that is `yes` is a separate plan entry (Windows → Linux → Windows-SQL).
+
+---
+
 ## GitHub Environment variables and secrets (VMs)
 
 Set these in **GitHub → Settings → Environments → `<env>` → Environment variables**. Each environment (`dev`, `qa`, `uat`, `prod`) has its own values; JSON values go on a **single line**. Read only when the matching VM key (`vmWindows`, `vmLinux`, `vmWindowsSql`) is `yes`. A required variable that is missing fails the entry with the variable's name.

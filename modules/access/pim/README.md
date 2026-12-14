@@ -50,6 +50,17 @@ flowchart TD
 
 ---
 
+## Input key and what it triggers
+
+This is **not** a `resourceTargets` key: it adds no entry to the deployment plan. `accessRequests.pim.request` = `yes` starts the **Access management** job ([deploy.yml](../../../.github/workflows/deploy.yml) → [access.yml](../../../.github/workflows/access.yml)) after the deploy job. It is skipped only when the resource group entry (`rg-<workload>-<env>`) failed. With every `resourceTargets` key `no`, the plan still contains the resource group, so the job can run on its own.
+
+| `input.json` | Triggers | Variables needed |
+|---|---|---|
+| `accessRequests.pim.request` = `yes` + `requestorEmail` | Access management job → PIM eligibility request at **subscription** scope (`pim.bicep`) | `PIM_READER_ROLE_DEFINITION_ID`, `PIM_REQUEST_TYPE`, `PIM_MAX_DURATION`, `PIM_JUSTIFICATION` |
+| `accessRequests.pim.request` = `no` | Nothing | — |
+
+---
+
 ## Dependencies
 
 | Needs | Notes |

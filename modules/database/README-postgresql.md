@@ -72,6 +72,18 @@ flowchart TB
 | `privateDnsZoneName` | `POSTGRESQL_PRIVATE_DNS_ZONE_NAME` | `privatelink.postgres.database.azure.com` | |
 | `environmentName`, `purpose`, `workload`, `location`, `tags` | `input.json` / `RESOURCE_TAGS` | | ⚠️ `location` is **not** used for the server (see below) |
 
+## Resource targets and what they trigger
+
+Setting a key to `yes` in `input.json` → `resourceTargets` adds these entries to the deployment plan, in this order (computed from the plan job in [deploy.yml](../../.github/workflows/deploy.yml)). *(auto)* = prerequisite added automatically: it is created only if it does not exist yet (the resource group is always applied). **The variables of an auto-added prerequisite are still required**, because the pipeline validates its parameters and runs What-If before deciding to skip it. `RESOURCE_TAGS` is needed by every run.
+
+| `resourceTargets` key = `yes` | Plan entries triggered (deployment order) | Variables and secrets needed |
+|---|---|---|
+| `postgresql` | `resourceGroup` *(auto)* → `virtualNetwork` *(auto)* → **`postgresql`** | `RESOURCE_TAGS`; `VNET_ADDRESS_PREFIXES`, `VNET_DNS_SERVERS`; `POSTGRESQL_*` (10); secret `POSTGRESQL_ADMIN_PASSWORD` |
+
+The module creates its own delegated subnet `snet-<purpose>-psql`; the main subnet is not needed.
+
+---
+
 ## GitHub Environment variables and secrets
 
 Set these in **GitHub → Settings → Environments → `<env>` → Environment variables**. Each environment (`dev`, `qa`, `uat`, `prod`) has its own values; JSON values go on a **single line**. Read only when `resourceTargets.postgresql` = `yes`. A required variable that is missing fails the entry with the variable's name.
