@@ -394,6 +394,7 @@ Grouped format: the workflow reads these as one JSON variable per module group (
 **Total:** 29 variables. Each grouped variable is one GitHub variable; its keys become flat names when the workflow runs.
 
 **Optional keys** (not in the JSON unless set; add a key to the group to turn the setting on):
+- `RBAC_CONFIG`: storageAccountName (only when scope is `storageAccount`); pimRequestType, pimMaxDuration, pimJustification (required when the PIM request is `yes`; owner to provide)
 - `BACKUP`: weeklyRetentionWeeks, weeklyRetentionDay, monthlyRetentionMonths, yearlyRetentionYears, crossRegionRestore, softDeleteState, softDeleteRetentionDays, immutabilityState, publicNetworkAccess, crossSubscriptionRestore, alertActionGroupId
 - `CONTAINER_REGISTRY`: options (JSON object, for example `{"privateEndpoint":{"enabled":true,"subnetName":"snet-app","privateDnsZoneId":""}}`)
 - `CONTAINER_APPS_ENVIRONMENT`: privateEndpoint, peerEncryption, mtls, identityType, nfsStorages
