@@ -1,8 +1,0 @@
-2026-12-15T09:48:44.3830000Z Evaluating deploy.if
-2026-12-15T09:48:44.3830000Z Evaluating: (!cancelled() && (needs.context.result == 'success') && (needs.plan.outputs.deploy-count != '0'))
-2026-12-15T09:48:44.3830000Z Expanded: (!false && ('success' == 'success') && ('25' != '0'))
-2026-12-15T09:48:44.3830000Z Result: true
-2026-12-15T09:48:45.3190000Z Requested labels: self-hosted, X64, Windows
-2026-12-15T09:48:45.3190000Z Job defined at: PikeElectric/pike-infra-eaas/.github/workflows/deploy.yml@refs/heads/dev
-2026-12-15T09:48:45.3190000Z Waiting for a runner to pick up this job...
-2026-12-15T09:48:45.5690000Z Job is about to start running on the runner: 
