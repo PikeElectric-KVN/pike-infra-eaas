@@ -1,0 +1,95 @@
+﻿2026-12-15T14:23:47.5049612Z Current runner version: '2.338.2'
+2026-12-15T14:23:47.5064414Z Runner name: 'azuv-ghrunner01'
+2026-12-15T14:23:47.5065592Z Runner group name: 'default'
+2026-12-15T14:23:47.5066734Z Machine name: 'azuv-ghrunner01'
+2026-12-15T14:23:47.5073272Z ##[group]GITHUB_TOKEN Permissions
+2026-12-15T14:23:47.5078166Z Contents: read
+2026-12-15T14:23:47.5079290Z Metadata: read
+2026-12-15T14:23:47.5080599Z ##[endgroup]
+2026-12-15T14:23:47.5084864Z Secret source: Actions
+2026-12-15T14:23:47.5086751Z Cache mode: write
+2026-12-15T14:23:47.5088124Z Prepare workflow directory
+2026-12-15T14:23:47.5981605Z Prepare all required actions
+2026-12-15T14:23:47.6094897Z Getting action download info
+2026-12-15T14:23:47.9941943Z Download action repository 'azure/login@v2' (SHA:7184910d9eb2b1c5e48f7073824a90609bb9b6d6)
+2026-12-15T14:23:48.1902596Z Download action repository 'actions/github-script@v7' (SHA:f28e40c7f34bde8b3046d885e986cb6290c5673b)
+2026-12-15T14:23:48.5897082Z Complete job name: Azure login and environment context
+2026-12-15T14:23:48.8106134Z ##[group]Run azure/login@v2
+2026-12-15T14:23:48.8108540Z with:
+2026-12-15T14:23:48.8110197Z   client-id: ***
+2026-12-15T14:23:48.8111622Z   tenant-id: ***
+2026-12-15T14:23:48.8113035Z   subscription-id: ***
+2026-12-15T14:23:48.8114333Z   enable-AzPSSession: false
+2026-12-15T14:23:48.8115692Z   environment: azurecloud
+2026-12-15T14:23:48.8117007Z   allow-no-subscriptions: false
+2026-12-15T14:23:48.8118451Z   audience: api://AzureADTokenExchange
+2026-12-15T14:23:48.8120004Z   auth-type: SERVICE_PRINCIPAL
+2026-12-15T14:23:48.8122157Z ##[endgroup]
+2026-12-15T14:23:49.0423816Z Running Azure CLI Login.
+2026-12-15T14:23:50.5754497Z [command]C:\Windows\system32\cmd.exe /D /S /C ""C:\Program Files\Microsoft SDKs\Azure\CLI2\wbin\az.cmd" cloud set -n azurecloud"
+2026-12-15T14:23:52.0786157Z Done setting cloud: "azurecloud"
+2026-12-15T14:23:52.2069760Z Federated token details:
+2026-12-15T14:23:52.2360407Z  issuer - https://token.actions.githubusercontent.com
+2026-12-15T14:23:52.2439892Z  subject claim - repo:PikeElectric@2332488/pike-infra-eaas@1395653635:environment:dev
+2026-12-15T14:23:52.2551222Z  audience - api://AzureADTokenExchange
+2026-12-15T14:23:54.5312391Z  job_workflow_ref - PikeElectric/pike-infra-eaas/.github/workflows/deploy.yml@refs/heads/dev
+2026-12-15T14:23:54.5313961Z Attempting Azure CLI login by using OIDC...
+2026-12-15T14:23:55.5796256Z Subscription is set successfully.
+2026-12-15T14:23:55.5892822Z Azure CLI login succeeds by using OIDC.
+2026-12-15T14:23:55.7158622Z ##[group]Run actions/github-script@v7
+2026-12-15T14:23:55.7159622Z with:
+2026-12-15T14:23:55.7176829Z   script: const r = await exec.getExecOutput('az', ['account', 'show', '--query', 'id', '-o', 'tsv'], { ignoreReturnCode: true, silent: true });
+if (r.exitCode !== 0) { core.setFailed('Unable to read the signed-in Azure subscription.'); return; }
+if (r.stdout.trim().toLowerCase() !== String(process.env.EXPECTED_SUBSCRIPTION).trim().toLowerCase()) {
+  core.setFailed('The signed-in subscription does not match AZURE_SUBSCRIPTION_ID for this environment.'); return;
+}
+core.info('Azure subscription verified (value not printed).');
+
+// Pike naming sheet: <workload> = int-<system>-<entity> | app-<name> | platform-svc | shared-infra
+const workload = String(process.env.TARGET_WORKLOAD || '').trim();
+if (!/^(int-[a-z0-9]+-[a-z0-9]+(-[a-z0-9]+)*|app-[a-z0-9]+(-[a-z0-9]+)*|platform-svc|shared-infra)$/.test(workload)) {
+  core.setFailed(`input.json target.workload must be int-<system>-<entity>, app-<name>, platform-svc or shared-infra in lowercase (found "${workload}").`); return;
+}
+if (!String(process.env.TARGET_LOCATION || '').trim()) { core.setFailed('input.json target.location is empty.'); return; }
+
+// Pike naming sheet: required tags are env, workload, owner, cost-center, data-class.
+// env and workload are added by every module; the other three must be in RESOURCE_TAGS.
+let tags;
+try { tags = JSON.parse(process.env.RESOURCE_TAGS || ''); } catch { core.setFailed('RESOURCE_TAGS must be a JSON object, for example {"owner":"...","cost-center":"...","data-class":"..."}.'); return; }
+const missingTags = ['owner', 'cost-center', 'data-class'].filter(k => !String(tags?.[k] ?? '').trim());
+if (missingTags.length) { core.setFailed(`RESOURCE_TAGS is missing required tag(s): ${missingTags.join(', ')}.`); return; }
+
+// Same pattern as modules/RG/resourcegroup.bicep (rg-<workload>-<env>); the resource group entry verifies they match.
+const rg = `rg-${workload}-${process.env.ENVIRONMENT_NAME}`;
+core.info(`Target resource group: ${rg}`);
+core.setOutput('resource-group', rg);
+
+2026-12-15T14:23:55.7208316Z   github-token: ***
+2026-12-15T14:23:55.7209047Z   debug: false
+2026-12-15T14:23:55.7209710Z   user-agent: actions/github-script
+2026-12-15T14:23:55.7210511Z   result-encoding: json
+2026-12-15T14:23:55.7211090Z   retries: 0
+2026-12-15T14:23:55.7211707Z   retry-exempt-status-codes: 400,401,403,404,422
+2026-12-15T14:23:55.7212518Z env:
+2026-12-15T14:23:55.7213343Z   EXPECTED_SUBSCRIPTION: ***
+2026-12-15T14:23:55.7214121Z   ENVIRONMENT_NAME: dev
+2026-12-15T14:23:55.7214735Z   TARGET_WORKLOAD: shared-infra
+2026-12-15T14:23:55.7215391Z   TARGET_LOCATION: centralus
+2026-12-15T14:23:55.7216583Z   RESOURCE_TAGS: {
+  "owner": "Infra",
+  "cost-center": "CC-001",
+  "data-class": "DC-002",
+  "ManagedBy": "Bicep"
+}
+2026-12-15T14:23:55.7217965Z ##[endgroup]
+2026-12-15T14:23:57.5318027Z Azure subscription verified (value not printed).
+2026-12-15T14:23:57.5425662Z Target resource group: rg-shared-infra-dev
+2026-12-15T14:23:57.6287988Z Post job cleanup.
+2026-12-15T14:23:58.8161012Z Clearing azure cli accounts from the local cache.
+2026-12-15T14:23:58.8163351Z [command]C:\Windows\system32\cmd.exe /D /S /C ""C:\Program Files\Microsoft SDKs\Azure\CLI2\wbin\az.cmd" account clear"
+2026-12-15T14:23:59.5283313Z Evaluate and set job outputs
+2026-12-15T14:23:59.5296689Z Set output 'resource-group'
+2026-12-15T14:23:59.5301297Z Cleaning up orphan processes
+2026-12-15T14:23:59.6882638Z Terminate orphan process: pid (3612) (python)
+2026-12-15T14:23:59.7732123Z Terminate orphan process: pid (1508) (conhost)
+2026-12-15T14:23:59.7884651Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/github-script@v7, azure/login@v2. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

@@ -1,0 +1,37 @@
+﻿2026-12-15T14:22:40.4958767Z ##[group]Run $ErrorActionPreference = "Stop"
+2026-12-15T14:22:40.4959802Z [36;1m$ErrorActionPreference = "Stop"[0m
+2026-12-15T14:22:40.4960636Z [36;1m$reportDir = Join-Path $env:RUNNER_TEMP "pike-validation"[0m
+2026-12-15T14:22:40.4961673Z [36;1mNew-Item -ItemType Directory -Path $reportDir -Force | Out-Null[0m
+2026-12-15T14:22:40.4962611Z [36;1m$jsonPath = Join-Path $reportDir "zizmor.json"[0m
+2026-12-15T14:22:40.4963440Z [36;1m$metaPath = Join-Path $reportDir "zizmor-meta.txt"[0m
+2026-12-15T14:22:40.4964120Z [36;1mtry {[0m
+2026-12-15T14:22:40.4965175Z [36;1m  $release = Invoke-RestMethod -Uri "https://api.github.com/repos/zizmorcore/zizmor/releases/latest" -Headers @{[0m
+2026-12-15T14:22:40.4966521Z [36;1m    Accept = "application/vnd.github+json"[0m
+2026-12-15T14:22:40.4967222Z [36;1m    "User-Agent" = "PIKE-validation"[0m
+2026-12-15T14:22:40.4967831Z [36;1m  }[0m
+2026-12-15T14:22:40.4968874Z [36;1m  $asset = $release.assets | Where-Object { $_.name -eq "zizmor-x86_64-pc-windows-msvc.zip" } | Select-Object -First 1[0m
+2026-12-15T14:22:40.4970477Z [36;1m  if ($null -eq $asset) { throw "Windows x64 zizmor release asset not found." }[0m
+2026-12-15T14:22:40.4971488Z [36;1m  $zip = Join-Path $env:RUNNER_TEMP "zizmor.zip"[0m
+2026-12-15T14:22:40.4972258Z [36;1m  $dest = Join-Path $env:RUNNER_TEMP "zizmor"[0m
+2026-12-15T14:22:40.4973199Z [36;1m  Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $zip[0m
+2026-12-15T14:22:40.4974220Z [36;1m  if (Test-Path $dest) { Remove-Item $dest -Recurse -Force }[0m
+2026-12-15T14:22:40.4975183Z [36;1m  Expand-Archive -Path $zip -DestinationPath $dest -Force[0m
+2026-12-15T14:22:40.4978173Z [36;1m  $exe = Get-ChildItem $dest -Filter "zizmor.exe" -Recurse -File | Select-Object -First 1[0m
+2026-12-15T14:22:40.4979485Z [36;1m  if ($null -eq $exe) { throw "zizmor.exe was not found in the downloaded archive." }[0m
+2026-12-15T14:22:40.4980680Z [36;1m  # Findings are written to JSON but do not make the scan step fail.[0m
+2026-12-15T14:22:40.4981808Z [36;1m  # Real scanner/runtime errors still return a non-zero exit code.[0m
+2026-12-15T14:22:40.4983295Z [36;1m  $result = & $exe.FullName --no-exit-codes --format=json-v1 .github/workflows 2> (Join-Path $reportDir "zizmor-stderr.txt")[0m
+2026-12-15T14:22:40.4984597Z [36;1m  $code = $LASTEXITCODE[0m
+2026-12-15T14:22:40.4985241Z [36;1m  $result | Out-File $jsonPath -Encoding utf8[0m
+2026-12-15T14:22:40.4985962Z [36;1m  "ExitCode=$code" | Set-Content $metaPath[0m
+2026-12-15T14:22:40.4986774Z [36;1m  "Version=$($release.tag_name)" | Add-Content $metaPath[0m
+2026-12-15T14:22:40.4987780Z [36;1m  if ($code -ne 0) { throw "zizmor execution failed with exit code $code." }[0m
+2026-12-15T14:22:40.4988659Z [36;1m} catch {[0m
+2026-12-15T14:22:40.4989414Z [36;1m  if (-not (Test-Path $jsonPath)) { "[]" | Set-Content $jsonPath -Encoding UTF8 }[0m
+2026-12-15T14:22:40.4990377Z [36;1m  "ExitCode=1" | Set-Content $metaPath[0m
+2026-12-15T14:22:40.4991021Z [36;1m  throw[0m
+2026-12-15T14:22:40.4991462Z [36;1m}[0m
+2026-12-15T14:22:40.5046384Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-12-15T14:22:40.5047239Z env:
+2026-12-15T14:22:40.5047788Z   BICEP_CLI_PATH: f:\actions-runner\_work\_temp\bicep.exe
+2026-12-15T14:22:40.5048479Z ##[endgroup]

@@ -1,0 +1,12 @@
+﻿2026-12-15T14:23:41.3144320Z Evaluate and set job outputs
+2026-12-15T14:23:41.3166667Z Set output 'environment'
+2026-12-15T14:23:41.3169946Z Set output 'workload'
+2026-12-15T14:23:41.3171695Z Set output 'system'
+2026-12-15T14:23:41.3172329Z Set output 'purpose'
+2026-12-15T14:23:41.3172984Z Set output 'location'
+2026-12-15T14:23:41.3285271Z Set output 'deploy-plan'
+2026-12-15T14:23:41.3286171Z Set output 'deploy-count'
+2026-12-15T14:23:41.3286928Z Set output 'rbac'
+2026-12-15T14:23:41.3287594Z Set output 'pim'
+2026-12-15T14:23:41.3289850Z Cleaning up orphan processes
+2026-12-15T14:23:41.3636145Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/github-script@v7. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

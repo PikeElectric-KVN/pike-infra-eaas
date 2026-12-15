@@ -1,0 +1,11 @@
+﻿2026-12-15T14:21:15.9842938Z ##[group]Run $ErrorActionPreference = "Stop"
+2026-12-15T14:21:15.9843908Z [36;1m$ErrorActionPreference = "Stop"[0m
+2026-12-15T14:21:15.9844676Z [36;1m$bicep = Join-Path $env:RUNNER_TEMP "bicep.exe"[0m
+2026-12-15T14:21:15.9846303Z [36;1mInvoke-WebRequest -Uri "https://github.com/Azure/bicep/releases/latest/download/bicep-win-x64.exe" -OutFile $bicep[0m
+2026-12-15T14:21:15.9848027Z [36;1mif (-not (Test-Path -LiteralPath $bicep)) { throw "Bicep CLI download failed." }[0m
+2026-12-15T14:21:15.9849230Z [36;1m"BICEP_CLI_PATH=$bicep" | Add-Content $env:GITHUB_ENV[0m
+2026-12-15T14:21:15.9850007Z [36;1m& $bicep --version[0m
+2026-12-15T14:21:15.9850841Z [36;1mif ($LASTEXITCODE -ne 0) { throw "Bicep CLI verification failed." }[0m
+2026-12-15T14:21:15.9926618Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-12-15T14:21:15.9927445Z ##[endgroup]
+2026-12-15T14:21:23.1434994Z Bicep CLI version 0.49.2 (b34271ac51)

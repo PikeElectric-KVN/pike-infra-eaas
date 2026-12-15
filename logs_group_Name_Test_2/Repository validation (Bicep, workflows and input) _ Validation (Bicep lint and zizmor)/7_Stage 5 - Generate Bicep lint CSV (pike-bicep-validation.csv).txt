@@ -1,0 +1,25 @@
+﻿2026-12-15T14:22:47.6270045Z ##[group]Run $ErrorActionPreference = "Stop"
+2026-12-15T14:22:47.6271256Z [36;1m$ErrorActionPreference = "Stop"[0m
+2026-12-15T14:22:47.6272370Z [36;1m$dir = Join-Path $env:RUNNER_TEMP "pike-validation"[0m
+2026-12-15T14:22:47.6273565Z [36;1mNew-Item -ItemType Directory -Path $dir -Force | Out-Null[0m
+2026-12-15T14:22:47.6274933Z [36;1m$bicepRows = [System.Collections.Generic.List[object]]::new()[0m
+2026-12-15T14:22:47.6276210Z [36;1m$bicepPath = Join-Path $dir "bicep-findings.json"[0m
+2026-12-15T14:22:47.6277208Z [36;1mif (Test-Path $bicepPath) {[0m
+2026-12-15T14:22:47.6278443Z [36;1m  foreach ($finding in @(Get-Content $bicepPath -Raw | ConvertFrom-Json)) {[0m
+2026-12-15T14:22:47.6279862Z [36;1m    $bicepRows.Add([pscustomobject]@{[0m
+2026-12-15T14:22:47.6281163Z [36;1m      BicepFile=$finding.File; Status=$finding.Status; Severity=$finding.Severity[0m
+2026-12-15T14:22:47.6282813Z [36;1m      RuleCode=$finding.Code; Line=$finding.Line; Finding=$finding.Finding[0m
+2026-12-15T14:22:47.6284283Z [36;1m    })[0m
+2026-12-15T14:22:47.6285277Z [36;1m  }[0m
+2026-12-15T14:22:47.6285876Z [36;1m} else {[0m
+2026-12-15T14:22:47.6287689Z [36;1m  $bicepRows.Add([pscustomobject]@{ BicepFile="(repository)"; Status="NOT RUN"; Severity=""; RuleCode=""; Line=""; Finding="Bicep lint did not produce findings." })[0m
+2026-12-15T14:22:47.6289279Z [36;1m}[0m
+2026-12-15T14:22:47.6289810Z [36;1m[0m
+2026-12-15T14:22:47.6290777Z [36;1m$bicepCsv = Join-Path (Get-Location) "pike-bicep-validation.csv"[0m
+2026-12-15T14:22:47.6292431Z [36;1m$bicepRows.ToArray() | Export-Csv -LiteralPath $bicepCsv -NoTypeInformation -Encoding utf8[0m
+2026-12-15T14:22:47.6294300Z [36;1mWrite-Host "Created Bicep lint report: $bicepCsv ($($bicepRows.Count) rows)"[0m
+2026-12-15T14:22:47.6348862Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-12-15T14:22:47.6350592Z env:
+2026-12-15T14:22:47.6351269Z   BICEP_CLI_PATH: f:\actions-runner\_work\_temp\bicep.exe
+2026-12-15T14:22:47.6352356Z ##[endgroup]
+2026-12-15T14:22:48.8084706Z Created Bicep lint report: F:\actions-runner\_work\pike-infra-eaas\pike-infra-eaas\pike-bicep-validation.csv (38 rows)

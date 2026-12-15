@@ -1,0 +1,7 @@
+2026-12-15T14:23:43.5720000Z Evaluating context.if
+2026-12-15T14:23:43.5720000Z Evaluating: success()
+2026-12-15T14:23:43.5720000Z Result: true
+2026-12-15T14:23:44.5590000Z Job is about to start running on the runner: 
+2026-12-15T14:23:44.5240000Z Requested labels: self-hosted, X64, Windows
+2026-12-15T14:23:44.5240000Z Job defined at: PikeElectric/pike-infra-eaas/.github/workflows/deploy.yml@refs/heads/dev
+2026-12-15T14:23:44.5240000Z Waiting for a runner to pick up this job...
