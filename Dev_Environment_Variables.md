@@ -2,9 +2,49 @@
 
 GitHub Environment: **dev** (all modules, including Service Bus). Existing values are transcribed exactly as provided. Rows marked *proposed* or *Not set* come from the repo's `docs/github-environment-variables.md`. Secrets are not listed here.
 
+## To Add Now
+
+The 29 GitHub variables to create in `dev`: 25 module groups (JSON objects) and 4 Container App configs (one per app). `LOG_ANALYTICS_WORKSPACE_ID` is optional and not in this list.
+
+| S.No | GitHub Variable | Value |
+|---|---|---|
+| 1 | `RBAC_CONFIG` | `{"pimReaderRoleDefinitionId":"acdd72a7-3385-48ef-bd42-f606fba81ae7","readerRoleDefinitionId":"acdd72a7-3385-48ef-bd42-f606fba81ae7","scope":"resourceGroup"}` |
+| 2 | `AZURE_CONTEXT` | `{"tags":{"owner":"<owner>","cost-center":"<cost-center>","data-class":"<data-class>","ManagedBy":"Bicep"}}` |
+| 3 | `VIRTUAL_NETWORK` | `{"addressPrefixes":["10.40.0.0/16"],"dnsServers":[]}` |
+| 4 | `SUBNET` | `{"addressPrefix":"10.40.1.0/24","privateEndpointNetworkPolicies":"Enabled","privateLinkServiceNetworkPolicies":"Enabled","serviceEndpoints":[]}` |
+| 5 | `ROUTE_TABLE` | `{"disableBgpPropagation":false,"routes":[]}` |
+| 6 | `NSG` | `{"securityRules":[]}` |
+| 7 | `APP_GATEWAY` | `{"backendHttpSettings":[{"name":"http-settings-80","port":80,"protocol":"Http","requestTimeout":30,"cookieBasedAffinity":"Disabled","probeName":"probe-http"}],"backendPools":[{"name":"backend-pool-001","backendAddresses":[]}],"enableHttp2":true,"frontendPorts":[{"name":"port-http-80","port":80}],"healthProbes":[{"name":"probe-http","protocol":"Http","host":"127.0.0.1","path":"/health","interval":30,"timeout":30,"unhealthyThreshold":3,"statusCodes":["200-399"]}],"listeners":[{"name":"listener-public-http","frontendIPConfigurationName":"frontend-public","frontendPortName":"port-http-80","protocol":"Http"},{"name":"listener-private-http","frontendIPConfigurationName":"frontend-private","frontendPortName":"port-http-80","protocol":"Http"}],"maxCapacity":5,"minCapacity":2,"privateFrontendIp":"10.40.2.10","routingRules":[{"name":"rule-public-http","priority":100,"listenerName":"listener-public-http","backendPoolName":"backend-pool-001","httpSettingName":"http-settings-80"},{"name":"rule-private-http","priority":101,"listenerName":"listener-private-http","backendPoolName":"backend-pool-001","httpSettingName":"http-settings-80"}],"sku":"Standard_v2","subnetAddressPrefix":"10.40.2.0/24"}` |
+| 8 | `LOAD_BALANCER` | `{"backendPools":[{"name":"backend-pool-001","addresses":[]}],"frontends":[{"name":"frontend-private-001","privateIp":"10.40.1.10"}],"probes":[{"name":"probe-tcp-80","protocol":"Tcp","port":80,"intervalInSeconds":15,"numberOfProbes":2}],"rules":[{"name":"rule-tcp-80","frontendName":"frontend-private-001","backendPoolName":"backend-pool-001","probeName":"probe-tcp-80","protocol":"Tcp","frontendPort":80,"backendPort":80,"idleTimeoutInMinutes":4,"enableFloatingIp":false,"enableTcpReset":true}],"sku":"Standard","tier":"Regional"}` |
+| 9 | `KEY_VAULT` | `{"publicNetworkAccess":"Enabled","purgeProtection":true,"rbacAuthorization":true,"sku":"standard","skuFamily":"A","softDeleteRetentionDays":7}` |
+| 10 | `STORAGE_ACCOUNT` | `{"accessTier":"Hot","allowBlobPublicAccess":false,"allowSharedKeyAccess":true,"blobServiceName":"default","containerNames":["appdata"],"containerPublicAccess":"None","httpsOnly":true,"kind":"StorageV2","minTlsVersion":"TLS1_2","publicNetworkAccess":"Enabled","sku":"Standard_LRS"}` |
+| 11 | `AZURE_SQL` | `{"adminUsername":"pikehexsqladmin","capacity":5,"maxSizeGb":2,"minTlsVersion":"1.2","publicNetworkAccess":"Disabled","sku":"Basic","tier":"Basic","version":"12"}` |
+| 12 | `AZURE_OPENAI` | `{"publicNetworkAccess":"Enabled","sku":"S0"}` |
+| 13 | `VM_COMMON` | `{"adminUsername":"azureadmin","bootDiagnosticsEnabled":true,"diskType":"StandardSSD_LRS","osDiskSizeGb":128,"privateIpAllocationMethod":"Dynamic"}` |
+| 14 | `VM_LINUX` | `{"image":"Canonical:ubuntu-24_04-lts:server:latest","size":"Standard_B2ats_v2"}` |
+| 15 | `VM_WINDOWS` | `{"image":"MicrosoftWindowsServer:WindowsServer:2022-datacenter-azure-edition:latest","size":"Standard_B2als_v2"}` |
+| 16 | `VM_WINDOWS_SQL` | `{"image":"MicrosoftSQLServer:SQL2022-WS2022:sqldev-gen2:latest","size":"Standard_D2as_v5"}` |
+| 17 | `BACKUP` | `{"storageRedundancy":"LocallyRedundant","policyType":"Enhanced","scheduleTime":"01:00","timeZone":"UTC","dailyRetentionDays":14,"instantRestoreDays":2}` |
+| 18 | `POSTGRESQL` | `{"adminUsername":"pikehexpgadmin","backupRetentionDays":7,"geoRedundantBackup":"Disabled","haMode":"Disabled","privateDnsZoneName":"privatelink.postgres.database.azure.com","sku":"Standard_D2ads_v5","storageSizeGb":32,"subnetAddressPrefix":"10.40.3.0/28","tier":"GeneralPurpose","version":"15"}` |
+| 19 | `APP_SERVICE` | `{"allowedIpRanges":[],"alwaysOn":true,"appSettings":{},"minTlsVersion":"1.2","planCapacity":1,"planSku":"B1","publicNetworkAccess":"Enabled","routeAllTraffic":true,"runtime":"DOTNETCORE\|8.0","subnetAddressPrefix":"10.0.20.0/24","zoneRedundant":false}` |
+| 20 | `LOG_ANALYTICS` | `{"dailyQuotaGb":1,"retentionDays":30,"sku":"PerGB2018","disableLocalAuth":true,"publicNetworkAccessIngestion":"Enabled","publicNetworkAccessQuery":"Enabled"}` |
+| 21 | `APP_INSIGHTS` | `{"applicationType":"web","samplingPercentage":100,"disableLocalAuth":true,"publicNetworkAccessIngestion":"Enabled","publicNetworkAccessQuery":"Enabled","agentExtensionVersion":"~3"}` |
+| 22 | `CONTAINER_REGISTRY` | `{"sku":"Standard","publicNetworkAccess":"Enabled","zoneRedundancy":false}` |
+| 23 | `CONTAINER_APPS_ENVIRONMENT` | `{"subnetAddressPrefix":"10.40.8.0/27","internal":false,"zoneRedundant":false,"workloadProfiles":[{"name":"Consumption","workloadProfileType":"Consumption"}],"publicNetworkAccess":"Enabled"}` |
+| 24 | `FRONT_DOOR` | `{"sku":"Standard_AzureFrontDoor"}` |
+| 25 | `SERVICE_BUS` | `{"sku":"Standard","publicNetworkAccess":"Enabled"}` |
+| 26 | `CONTAINER_APP_POSTGRESQL_CONFIG` | `{"registry":{"useDeployedRegistry":true},"containers":[{"name":"postgres","image":"{registry}/postgres:16-alpine","resources":{"cpu":1,"memory":"2Gi"},"env":[{"name":"POSTGRES_USER","value":"pikeadmin"},{"name":"POSTGRES_DB","value":"pikedb"},{"name":"POSTGRES_PASSWORD","secretRef":"postgres-password"},{"name":"PGDATA","value":"/var/lib/postgresql/data/pgdata"}],"probes":[{"type":"Liveness","tcpSocket":{"port":5432},"periodSeconds":30,"failureThreshold":3}],"volumeMounts":[{"volumeName":"pgdata","mountPath":"/var/lib/postgresql/data"}]}],"volumes":[{"name":"pgdata","storageType":"EmptyDir"}],"ingress":{"external":false,"transport":"tcp","targetPort":5432,"exposedPort":5432},"scale":{"minReplicas":1,"maxReplicas":1}}` |
+| 27 | `CONTAINER_APP_BACKEND_CONFIG` | `{"workloadProfileName":"Consumption","registry":{"useDeployedRegistry":true},"keyVault":{"useDeployedKeyVault":true},"containers":[{"name":"backend","image":"{registry}/pike-backend:1.0.0","resources":{"cpu":0.5,"memory":"1Gi"},"env":[{"name":"DATABASE_URL","secretRef":"database-url"},{"name":"FRONTEND_URL","value":"https://app.example.com"}],"probes":[{"type":"Startup","httpGet":{"path":"/health","port":8000},"initialDelaySeconds":10,"periodSeconds":10,"failureThreshold":30},{"type":"Liveness","httpGet":{"path":"/health","port":8000},"periodSeconds":30,"failureThreshold":3},{"type":"Readiness","httpGet":{"path":"/health","port":8000},"periodSeconds":10,"failureThreshold":3}]}],"ingress":{"external":true,"targetPort":8000,"transport":"auto","allowInsecure":false,"corsPolicy":{"allowedOrigins":["https://app.example.com"],"allowedMethods":["GET","POST","PUT","PATCH","DELETE","OPTIONS"],"allowedHeaders":["*"],"allowCredentials":true}},"scale":{"minReplicas":1,"maxReplicas":3,"rules":[{"name":"http-scaling","http":{"metadata":{"concurrentRequests":"50"}}},{"name":"cpu-scaling","custom":{"type":"cpu","metadata":{"type":"Utilization","value":"70"}}}]},"secrets":[{"name":"database-url","keyVaultUrl":"{keyVault}/secrets/database-url","identity":"created"}]}` |
+| 28 | `CONTAINER_APP_FRONTEND_CONFIG` | `{"registry":{"useDeployedRegistry":true},"containers":[{"name":"frontend","image":"{registry}/pike-frontend:1.0.0","resources":{"cpu":0.25,"memory":"0.5Gi"},"probes":[{"type":"Liveness","httpGet":{"path":"/health","port":80},"initialDelaySeconds":10,"periodSeconds":30}]}],"ingress":{"external":true,"targetPort":80,"transport":"auto"},"scale":{"minReplicas":1,"maxReplicas":3,"rules":[{"name":"http-scaling","http":{"metadata":{"concurrentRequests":"100"}}}]}}` |
+| 29 | `CONTAINER_APP_RUNTIME_CONFIG` | `{"registry":{"useDeployedRegistry":true},"keyVault":{"useDeployedKeyVault":true},"containers":[{"name":"runtime","image":"{registry}/pike-runtime:1.0.0","resources":{"cpu":0.5,"memory":"1Gi"},"env":[{"name":"PIKE_RUNTIME_KEY","secretRef":"runtime-key"},{"name":"POLL_INTERVAL","value":"2"},{"name":"PYTHONUNBUFFERED","value":"1"}]}],"scale":{"minReplicas":1,"maxReplicas":3,"rules":[{"name":"cpu-scale","custom":{"type":"cpu","metadata":{"type":"Utilization","value":"70"}}}]},"secrets":[{"name":"runtime-key","keyVaultUrl":"{keyVault}/secrets/runtime-key","identity":"created"}]}` |
+
+---
+
 **Total:** 157 variables (96 existing, 61 added). GitHub allows 100 variables per environment.
 
 The private DNS zone and private endpoint modules have no variables of their own. Their switches are in the Container Registry, Container Apps Environment, Service Bus and PostgreSQL groups.
+
+Grouped format: the workflow reads these as one JSON variable per module group (see the division and JSON tables below). The flat names in this list are what the workflow and the modules receive after expansion, so they stay the reference for each setting.
 
 ## Variables by Module
 
@@ -246,10 +286,10 @@ The private DNS zone and private endpoint modules have no variables of their own
 
 | S.No | Environment Variable | Value |
 |---|---|---|
-| 138 | `CONTAINER_APP_POSTGRESQL_CONFIG` | Single-line JSON, see the container apps README, section 3. Required only when `containerAppPostgresql` = yes |
-| 139 | `CONTAINER_APP_BACKEND_CONFIG` | Single-line JSON, see the container apps README, section 3. Required only when `containerAppBackend` = yes |
-| 140 | `CONTAINER_APP_FRONTEND_CONFIG` | Single-line JSON, see the container apps README, section 3. Required only when `containerAppFrontend` = yes |
-| 141 | `CONTAINER_APP_RUNTIME_CONFIG` | Single-line JSON, see the container apps README, section 3. Required only when `containerAppRuntime` = yes |
+| 138 | `CONTAINER_APP_POSTGRESQL_CONFIG` | Single-line JSON, shown in the JSON table below. Required only when `containerAppPostgresql` = yes |
+| 139 | `CONTAINER_APP_BACKEND_CONFIG` | Single-line JSON, shown in the JSON table below. Required only when `containerAppBackend` = yes |
+| 140 | `CONTAINER_APP_FRONTEND_CONFIG` | Single-line JSON, shown in the JSON table below. Required only when `containerAppFrontend` = yes |
+| 141 | `CONTAINER_APP_RUNTIME_CONFIG` | Single-line JSON, shown in the JSON table below. Required only when `containerAppRuntime` = yes |
 
 ### Azure Front Door
 
@@ -281,30 +321,39 @@ The private DNS zone and private endpoint modules have no variables of their own
 
 ## Proposed Variable Division by Resource
 
-| # | Proposed Variable | Resource | Settings Included (Current Variable Names) | Count |
+| # | Proposed Variable | Resource | Settings Included (Flat Names After Expansion) | Count |
 |---|---|---|---|---|
-| 1 | `AZURE_CONTEXT` | Subscription and tenant | `RESOURCE_TAGS` | 1 |
-| 2 | `RBAC_CONFIG` | Role assignments | `RBAC_SCOPE`, `RBAC_READER_ROLE_DEFINITION_ID`, `PIM_READER_ROLE_DEFINITION_ID` | 3 |
+| 1 | `RBAC_CONFIG` | Role assignments | `PIM_READER_ROLE_DEFINITION_ID`, `RBAC_READER_ROLE_DEFINITION_ID`, `RBAC_SCOPE` | 3 |
+| 2 | `AZURE_CONTEXT` | Subscription and tenant | `RESOURCE_TAGS` | 1 |
 | 3 | `VIRTUAL_NETWORK` | Virtual network | `VNET_ADDRESS_PREFIXES`, `VNET_DNS_SERVERS` | 2 |
 | 4 | `SUBNET` | Default subnet | `SUBNET_ADDRESS_PREFIX`, `SUBNET_PRIVATE_ENDPOINT_NETWORK_POLICIES`, `SUBNET_PRIVATE_LINK_SERVICE_NETWORK_POLICIES`, `SUBNET_SERVICE_ENDPOINTS` | 4 |
-| 5 | `ROUTE_TABLE` | Route table | `ROUTE_TABLE_DISABLE_BGP_PROPAGATION` | 1 |
+| 5 | `ROUTE_TABLE` | Route table | `ROUTE_TABLE_DISABLE_BGP_PROPAGATION`, `ROUTE_TABLE_ROUTES` | 2 |
 | 6 | `NSG` | Network security group | `NSG_SECURITY_RULES` | 1 |
-| 7 | `APP_GATEWAY` | Application Gateway | `APP_GATEWAY_SKU`, `_MIN_CAPACITY`, `_MAX_CAPACITY`, `_PRIVATE_FRONTEND_IP`, `_SUBNET_ADDRESS_PREFIX`, `_ENABLE_HTTP2`, `_BACKEND_HTTP_SETTINGS`, `_BACKEND_POOLS`, `_FRONTEND_PORTS`, `_HEALTH_PROBES`, `_LISTENERS`, `_ROUTING_RULES` | 12 |
-| 8 | `LOAD_BALANCER` | Load balancer | all 6 `LOAD_BALANCER_*` | 6 |
-| 9 | `APP_SERVICE` | App Service plan and web app | all 11 `APP_SERVICE_*` (includes its subnet prefix) | 11 |
-| 10 | `APP_INSIGHTS` | Application Insights | all 3 `APP_INSIGHTS_*` | 3 |
-| 11 | `LOG_ANALYTICS` | Log Analytics workspace | all 4 `LOG_ANALYTICS_*` | 4 |
-| 12 | `STORAGE_ACCOUNT` | Storage account | all 11 `STORAGE_ACCOUNT_*` | 11 |
-| 13 | `KEY_VAULT` | Key Vault | all 6 `KEY_VAULT_*` | 6 |
-| 14 | `POSTGRESQL` | PostgreSQL flexible server | all 10 `POSTGRESQL_*` (includes its subnet prefix) | 10 |
-| 15 | `AZURE_SQL` | Azure SQL server and database | all 8 `AZURE_SQL_*` | 8 |
-| 16 | `AZURE_OPENAI` | Azure OpenAI | `AZURE_OPENAI_PUBLIC_NETWORK_ACCESS`, `AZURE_OPENAI_SKU` | 2 |
-| 17 | `VM_COMMON` | All virtual machines | `VM_ADMIN_USERNAME`, `VM_BOOT_DIAGNOSTICS_ENABLED`, `VM_DISK_TYPE`, `VM_OS_DISK_SIZE_GB`, `VM_PRIVATE_IP_ALLOCATION_METHOD` | 5 |
-| 18 | `VM_LINUX` | Linux VM | `VM_LINUX_IMAGE`, `VM_LINUX_SIZE` | 2 |
-| 19 | `VM_WINDOWS` | Windows Server VM | `VM_WINDOWS_IMAGE`, `VM_WINDOWS_SIZE` | 2 |
-| 20 | `VM_WINDOWS_SQL` | Windows SQL Server VM | `VM_WINDOWS_SQL_IMAGE`, `VM_WINDOWS_SQL_SIZE` | 2 |
+| 7 | `APP_GATEWAY` | Application Gateway | `APP_GATEWAY_BACKEND_HTTP_SETTINGS`, `APP_GATEWAY_BACKEND_POOLS`, `APP_GATEWAY_ENABLE_HTTP2`, `APP_GATEWAY_FRONTEND_PORTS`, `APP_GATEWAY_HEALTH_PROBES`, `APP_GATEWAY_LISTENERS`, `APP_GATEWAY_MAX_CAPACITY`, `APP_GATEWAY_MIN_CAPACITY`, `APP_GATEWAY_PRIVATE_FRONTEND_IP`, `APP_GATEWAY_ROUTING_RULES`, `APP_GATEWAY_SKU`, `APP_GATEWAY_SUBNET_ADDRESS_PREFIX` | 12 |
+| 8 | `LOAD_BALANCER` | Load balancer | `LOAD_BALANCER_BACKEND_POOLS`, `LOAD_BALANCER_FRONTENDS`, `LOAD_BALANCER_PROBES`, `LOAD_BALANCER_RULES`, `LOAD_BALANCER_SKU`, `LOAD_BALANCER_TIER` | 6 |
+| 9 | `KEY_VAULT` | Key Vault | `KEY_VAULT_PUBLIC_NETWORK_ACCESS`, `KEY_VAULT_PURGE_PROTECTION`, `KEY_VAULT_RBAC_AUTHORIZATION`, `KEY_VAULT_SKU`, `KEY_VAULT_SKU_FAMILY`, `KEY_VAULT_SOFT_DELETE_RETENTION_DAYS` | 6 |
+| 10 | `STORAGE_ACCOUNT` | Storage account | `STORAGE_ACCOUNT_ACCESS_TIER`, `STORAGE_ACCOUNT_ALLOW_BLOB_PUBLIC_ACCESS`, `STORAGE_ACCOUNT_ALLOW_SHARED_KEY_ACCESS`, `STORAGE_ACCOUNT_BLOB_SERVICE_NAME`, `STORAGE_ACCOUNT_CONTAINER_NAMES`, `STORAGE_ACCOUNT_CONTAINER_PUBLIC_ACCESS`, `STORAGE_ACCOUNT_HTTPS_ONLY`, `STORAGE_ACCOUNT_KIND`, `STORAGE_ACCOUNT_MIN_TLS_VERSION`, `STORAGE_ACCOUNT_PUBLIC_NETWORK_ACCESS`, `STORAGE_ACCOUNT_SKU` | 11 |
+| 11 | `AZURE_SQL` | Azure SQL server and database | `AZURE_SQL_ADMIN_USERNAME`, `AZURE_SQL_CAPACITY`, `AZURE_SQL_MAX_SIZE_GB`, `AZURE_SQL_MIN_TLS_VERSION`, `AZURE_SQL_PUBLIC_NETWORK_ACCESS`, `AZURE_SQL_SKU`, `AZURE_SQL_TIER`, `AZURE_SQL_VERSION` | 8 |
+| 12 | `AZURE_OPENAI` | Azure OpenAI | `AZURE_OPENAI_PUBLIC_NETWORK_ACCESS`, `AZURE_OPENAI_SKU` | 2 |
+| 13 | `VM_COMMON` | All virtual machines | `VM_ADMIN_USERNAME`, `VM_BOOT_DIAGNOSTICS_ENABLED`, `VM_DISK_TYPE`, `VM_OS_DISK_SIZE_GB`, `VM_PRIVATE_IP_ALLOCATION_METHOD` | 5 |
+| 14 | `VM_LINUX` | Linux VM | `VM_LINUX_IMAGE`, `VM_LINUX_SIZE` | 2 |
+| 15 | `VM_WINDOWS` | Windows Server VM | `VM_WINDOWS_IMAGE`, `VM_WINDOWS_SIZE` | 2 |
+| 16 | `VM_WINDOWS_SQL` | Windows SQL Server VM | `VM_WINDOWS_SQL_IMAGE`, `VM_WINDOWS_SQL_SIZE` | 2 |
+| 17 | `BACKUP` | VM backup (Recovery Services vault) | `BACKUP_STORAGE_REDUNDANCY`, `BACKUP_POLICY_TYPE`, `BACKUP_SCHEDULE_TIME`, `BACKUP_TIME_ZONE`, `BACKUP_DAILY_RETENTION_DAYS`, `BACKUP_INSTANT_RESTORE_DAYS` | 6 |
+| 18 | `POSTGRESQL` | PostgreSQL flexible server | `POSTGRESQL_ADMIN_USERNAME`, `POSTGRESQL_BACKUP_RETENTION_DAYS`, `POSTGRESQL_GEO_REDUNDANT_BACKUP`, `POSTGRESQL_HA_MODE`, `POSTGRESQL_PRIVATE_DNS_ZONE_NAME`, `POSTGRESQL_SKU`, `POSTGRESQL_STORAGE_SIZE_GB`, `POSTGRESQL_SUBNET_ADDRESS_PREFIX`, `POSTGRESQL_TIER`, `POSTGRESQL_VERSION` | 10 |
+| 19 | `APP_SERVICE` | App Service plan and web app | `APP_SERVICE_ALLOWED_IP_RANGES`, `APP_SERVICE_ALWAYS_ON`, `APP_SERVICE_APP_SETTINGS`, `APP_SERVICE_MIN_TLS_VERSION`, `APP_SERVICE_PLAN_CAPACITY`, `APP_SERVICE_PLAN_SKU`, `APP_SERVICE_PUBLIC_NETWORK_ACCESS`, `APP_SERVICE_ROUTE_ALL_TRAFFIC`, `APP_SERVICE_RUNTIME`, `APP_SERVICE_SUBNET_ADDRESS_PREFIX`, `APP_SERVICE_ZONE_REDUNDANT` | 11 |
+| 20 | `LOG_ANALYTICS` | Log Analytics workspace | `LOG_ANALYTICS_DAILY_QUOTA_GB`, `LOG_ANALYTICS_RETENTION_DAYS`, `LOG_ANALYTICS_SKU`, `LOG_ANALYTICS_DISABLE_LOCAL_AUTH`, `LOG_ANALYTICS_PUBLIC_NETWORK_ACCESS_INGESTION`, `LOG_ANALYTICS_PUBLIC_NETWORK_ACCESS_QUERY` | 6 |
+| 21 | `APP_INSIGHTS` | Application Insights | `APP_INSIGHTS_APPLICATION_TYPE`, `APP_INSIGHTS_SAMPLING_PERCENTAGE`, `APP_INSIGHTS_DISABLE_LOCAL_AUTH`, `APP_INSIGHTS_PUBLIC_NETWORK_ACCESS_INGESTION`, `APP_INSIGHTS_PUBLIC_NETWORK_ACCESS_QUERY`, `APP_INSIGHTS_AGENT_EXTENSION_VERSION` | 6 |
+| 22 | `CONTAINER_REGISTRY` | Container Registry | `CONTAINER_REGISTRY_SKU`, `CONTAINER_REGISTRY_PUBLIC_NETWORK_ACCESS`, `CONTAINER_REGISTRY_ZONE_REDUNDANCY` | 3 |
+| 23 | `CONTAINER_APPS_ENVIRONMENT` | Container Apps environment | `CONTAINER_APPS_ENVIRONMENT_SUBNET_ADDRESS_PREFIX`, `CONTAINER_APPS_ENVIRONMENT_INTERNAL`, `CONTAINER_APPS_ENVIRONMENT_ZONE_REDUNDANT`, `CONTAINER_APPS_ENVIRONMENT_WORKLOAD_PROFILES`, `CONTAINER_APPS_ENVIRONMENT_PUBLIC_NETWORK_ACCESS` | 5 |
+| 24 | `FRONT_DOOR` | Azure Front Door | `FRONT_DOOR_SKU` | 1 |
+| 25 | `SERVICE_BUS` | Service Bus namespace | `SERVICE_BUS_SKU`, `SERVICE_BUS_PUBLIC_NETWORK_ACCESS` | 2 |
+| 26 | `CONTAINER_APP_POSTGRESQL_CONFIG` | Container App (one per app) | `CONTAINER_APP_POSTGRESQL_CONFIG` | 1 |
+| 27 | `CONTAINER_APP_BACKEND_CONFIG` | Container App (one per app) | `CONTAINER_APP_BACKEND_CONFIG` | 1 |
+| 28 | `CONTAINER_APP_FRONTEND_CONFIG` | Container App (one per app) | `CONTAINER_APP_FRONTEND_CONFIG` | 1 |
+| 29 | `CONTAINER_APP_RUNTIME_CONFIG` | Container App (one per app) | `CONTAINER_APP_RUNTIME_CONFIG` | 1 |
 
-**Total:** 20 variables, 96 settings.
+**Total:** 25 grouped variables + 4 per-app Container App variables = 29 variables, 119 settings. Plus `LOG_ANALYTICS_WORKSPACE_ID` (optional, one flat variable shared by all modules). Secrets are not counted.
 
 ---
 
@@ -312,31 +361,76 @@ The private DNS zone and private endpoint modules have no variables of their own
 
 | S.No | Proposed Variable | Resource | JSON Format Variable | Count |
 |---|---|---|---|---|
-| 1 | `AZURE_CONTEXT` | Subscription and tenant | `{"tags":{"owner":"<owner>","cost-center":"<cost-center>","data-class":"<data-class>","ManagedBy":"Bicep"}}` | 1 |
-| 2 | `RBAC_CONFIG` | Role assignments | `{"scope":"resourceGroup","readerRoleDefinitionId":"acdd72a7-3385-48ef-bd42-f606fba81ae7","pimReaderRoleDefinitionId":"acdd72a7-3385-48ef-bd42-f606fba81ae7"}` | 3 |
+| 1 | `RBAC_CONFIG` | Role assignments | `{"pimReaderRoleDefinitionId":"acdd72a7-3385-48ef-bd42-f606fba81ae7","readerRoleDefinitionId":"acdd72a7-3385-48ef-bd42-f606fba81ae7","scope":"resourceGroup"}` | 3 |
+| 2 | `AZURE_CONTEXT` | Subscription and tenant | `{"tags":{"owner":"<owner>","cost-center":"<cost-center>","data-class":"<data-class>","ManagedBy":"Bicep"}}` | 1 |
 | 3 | `VIRTUAL_NETWORK` | Virtual network | `{"addressPrefixes":["10.40.0.0/16"],"dnsServers":[]}` | 2 |
 | 4 | `SUBNET` | Default subnet | `{"addressPrefix":"10.40.1.0/24","privateEndpointNetworkPolicies":"Enabled","privateLinkServiceNetworkPolicies":"Enabled","serviceEndpoints":[]}` | 4 |
-| 5 | `ROUTE_TABLE` | Route table | `{"disableBgpPropagation":false}` | 1 |
+| 5 | `ROUTE_TABLE` | Route table | `{"disableBgpPropagation":false,"routes":[]}` | 2 |
 | 6 | `NSG` | Network security group | `{"securityRules":[]}` | 1 |
-| 7 | `APP_GATEWAY` | Application Gateway | `{"sku":"Standard_v2","minCapacity":2,"maxCapacity":5,"privateFrontendIp":"10.40.2.10","subnetAddressPrefix":"10.40.2.0/24","enableHttp2":true,"backendHttpSettings":[{"name":"http-settings-80","port":80,"protocol":"Http","requestTimeout":30,"cookieBasedAffinity":"Disabled","probeName":"probe-http"}],"backendPools":[{"name":"backend-pool-001","backendAddresses":[]}],"frontendPorts":[{"name":"port-http-80","port":80}],"healthProbes":[{"name":"probe-http","protocol":"Http","host":"127.0.0.1","path":"/health","interval":30,"timeout":30,"unhealthyThreshold":3,"statusCodes":["200-399"]}],"listeners":[{"name":"listener-public-http","frontendIPConfigurationName":"frontend-public","frontendPortName":"port-http-80","protocol":"Http"},{"name":"listener-private-http","frontendIPConfigurationName":"frontend-private","frontendPortName":"port-http-80","protocol":"Http"}],"routingRules":[{"name":"rule-public-http","priority":100,"listenerName":"listener-public-http","backendPoolName":"backend-pool-001","httpSettingName":"http-settings-80"},{"name":"rule-private-http","priority":101,"listenerName":"listener-private-http","backendPoolName":"backend-pool-001","httpSettingName":"http-settings-80"}]}` | 12 |
+| 7 | `APP_GATEWAY` | Application Gateway | `{"backendHttpSettings":[{"name":"http-settings-80","port":80,"protocol":"Http","requestTimeout":30,"cookieBasedAffinity":"Disabled","probeName":"probe-http"}],"backendPools":[{"name":"backend-pool-001","backendAddresses":[]}],"enableHttp2":true,"frontendPorts":[{"name":"port-http-80","port":80}],"healthProbes":[{"name":"probe-http","protocol":"Http","host":"127.0.0.1","path":"/health","interval":30,"timeout":30,"unhealthyThreshold":3,"statusCodes":["200-399"]}],"listeners":[{"name":"listener-public-http","frontendIPConfigurationName":"frontend-public","frontendPortName":"port-http-80","protocol":"Http"},{"name":"listener-private-http","frontendIPConfigurationName":"frontend-private","frontendPortName":"port-http-80","protocol":"Http"}],"maxCapacity":5,"minCapacity":2,"privateFrontendIp":"10.40.2.10","routingRules":[{"name":"rule-public-http","priority":100,"listenerName":"listener-public-http","backendPoolName":"backend-pool-001","httpSettingName":"http-settings-80"},{"name":"rule-private-http","priority":101,"listenerName":"listener-private-http","backendPoolName":"backend-pool-001","httpSettingName":"http-settings-80"}],"sku":"Standard_v2","subnetAddressPrefix":"10.40.2.0/24"}` | 12 |
 | 8 | `LOAD_BALANCER` | Load balancer | `{"backendPools":[{"name":"backend-pool-001","addresses":[]}],"frontends":[{"name":"frontend-private-001","privateIp":"10.40.1.10"}],"probes":[{"name":"probe-tcp-80","protocol":"Tcp","port":80,"intervalInSeconds":15,"numberOfProbes":2}],"rules":[{"name":"rule-tcp-80","frontendName":"frontend-private-001","backendPoolName":"backend-pool-001","probeName":"probe-tcp-80","protocol":"Tcp","frontendPort":80,"backendPort":80,"idleTimeoutInMinutes":4,"enableFloatingIp":false,"enableTcpReset":true}],"sku":"Standard","tier":"Regional"}` | 6 |
-| 9 | `APP_SERVICE` | App Service plan and web app | `{"planSku":"B1","planCapacity":1,"zoneRedundant":false,"runtime":"DOTNETCORE\|8.0","alwaysOn":true,"routeAllTraffic":true,"minTlsVersion":"1.2","publicNetworkAccess":"Enabled","allowedIpRanges":[],"appSettings":{},"subnetAddressPrefix":"10.0.20.0/24"}` | 11 |
-| 10 | `APP_INSIGHTS` | Application Insights | `{"applicationType":"web","retentionDays":90,"samplingPercentage":100}` | 3 |
-| 11 | `LOG_ANALYTICS` | Log Analytics workspace | `{"sku":"PerGB2018","retentionDays":30,"dailyQuotaGb":1,"publicNetworkAccess":"Enabled"}` | 4 |
-| 12 | `STORAGE_ACCOUNT` | Storage account | `{"sku":"Standard_LRS","kind":"StorageV2","accessTier":"Hot","httpsOnly":true,"minTlsVersion":"TLS1_2","publicNetworkAccess":"Enabled","allowBlobPublicAccess":false,"allowSharedKeyAccess":true,"blobServiceName":"default","containerPublicAccess":"None","containerNames":["appdata"]}` | 11 |
-| 13 | `KEY_VAULT` | Key Vault | `{"sku":"standard","skuFamily":"A","rbacAuthorization":true,"purgeProtection":true,"softDeleteRetentionDays":7,"publicNetworkAccess":"Enabled"}` | 6 |
-| 14 | `POSTGRESQL` | PostgreSQL flexible server | `{"version":"15","tier":"GeneralPurpose","sku":"Standard_D2ads_v5","storageSizeGb":32,"haMode":"Disabled","backupRetentionDays":7,"geoRedundantBackup":"Disabled","adminUsername":"pikehexpgadmin","privateDnsZoneName":"privatelink.postgres.database.azure.com","subnetAddressPrefix":"10.40.3.0/28"}` | 10 |
-| 15 | `AZURE_SQL` | Azure SQL server and database | `{"version":"12","tier":"Basic","sku":"Basic","capacity":5,"maxSizeGb":2,"minTlsVersion":"1.2","publicNetworkAccess":"Disabled","adminUsername":"pikehexsqladmin"}` | 8 |
-| 16 | `AZURE_OPENAI` | Azure OpenAI | `{"sku":"S0","publicNetworkAccess":"Enabled"}` | 2 |
-| 17 | `VM_COMMON` | All virtual machines | `{"adminUsername":"azureadmin","bootDiagnosticsEnabled":true,"diskType":"StandardSSD_LRS","osDiskSizeGb":128,"privateIpAllocationMethod":"Dynamic"}` | 5 |
-| 18 | `VM_LINUX` | Linux VM | `{"image":"Canonical:ubuntu-24_04-lts:server:latest","size":"Standard_B2ats_v2"}` | 2 |
-| 19 | `VM_WINDOWS` | Windows Server VM | `{"image":"MicrosoftWindowsServer:WindowsServer:2022-datacenter-azure-edition:latest","size":"Standard_B2als_v2"}` | 2 |
-| 20 | `VM_WINDOWS_SQL` | Windows SQL Server VM | `{"image":"MicrosoftSQLServer:SQL2022-WS2022:sqldev-gen2:latest","size":"Standard_D2as_v5"}` | 2 |
+| 9 | `KEY_VAULT` | Key Vault | `{"publicNetworkAccess":"Enabled","purgeProtection":true,"rbacAuthorization":true,"sku":"standard","skuFamily":"A","softDeleteRetentionDays":7}` | 6 |
+| 10 | `STORAGE_ACCOUNT` | Storage account | `{"accessTier":"Hot","allowBlobPublicAccess":false,"allowSharedKeyAccess":true,"blobServiceName":"default","containerNames":["appdata"],"containerPublicAccess":"None","httpsOnly":true,"kind":"StorageV2","minTlsVersion":"TLS1_2","publicNetworkAccess":"Enabled","sku":"Standard_LRS"}` | 11 |
+| 11 | `AZURE_SQL` | Azure SQL server and database | `{"adminUsername":"pikehexsqladmin","capacity":5,"maxSizeGb":2,"minTlsVersion":"1.2","publicNetworkAccess":"Disabled","sku":"Basic","tier":"Basic","version":"12"}` | 8 |
+| 12 | `AZURE_OPENAI` | Azure OpenAI | `{"publicNetworkAccess":"Enabled","sku":"S0"}` | 2 |
+| 13 | `VM_COMMON` | All virtual machines | `{"adminUsername":"azureadmin","bootDiagnosticsEnabled":true,"diskType":"StandardSSD_LRS","osDiskSizeGb":128,"privateIpAllocationMethod":"Dynamic"}` | 5 |
+| 14 | `VM_LINUX` | Linux VM | `{"image":"Canonical:ubuntu-24_04-lts:server:latest","size":"Standard_B2ats_v2"}` | 2 |
+| 15 | `VM_WINDOWS` | Windows Server VM | `{"image":"MicrosoftWindowsServer:WindowsServer:2022-datacenter-azure-edition:latest","size":"Standard_B2als_v2"}` | 2 |
+| 16 | `VM_WINDOWS_SQL` | Windows SQL Server VM | `{"image":"MicrosoftSQLServer:SQL2022-WS2022:sqldev-gen2:latest","size":"Standard_D2as_v5"}` | 2 |
+| 17 | `BACKUP` | VM backup (Recovery Services vault) | `{"storageRedundancy":"LocallyRedundant","policyType":"Enhanced","scheduleTime":"01:00","timeZone":"UTC","dailyRetentionDays":14,"instantRestoreDays":2}` | 6 |
+| 18 | `POSTGRESQL` | PostgreSQL flexible server | `{"adminUsername":"pikehexpgadmin","backupRetentionDays":7,"geoRedundantBackup":"Disabled","haMode":"Disabled","privateDnsZoneName":"privatelink.postgres.database.azure.com","sku":"Standard_D2ads_v5","storageSizeGb":32,"subnetAddressPrefix":"10.40.3.0/28","tier":"GeneralPurpose","version":"15"}` | 10 |
+| 19 | `APP_SERVICE` | App Service plan and web app | `{"allowedIpRanges":[],"alwaysOn":true,"appSettings":{},"minTlsVersion":"1.2","planCapacity":1,"planSku":"B1","publicNetworkAccess":"Enabled","routeAllTraffic":true,"runtime":"DOTNETCORE\|8.0","subnetAddressPrefix":"10.0.20.0/24","zoneRedundant":false}` | 11 |
+| 20 | `LOG_ANALYTICS` | Log Analytics workspace | `{"dailyQuotaGb":1,"retentionDays":30,"sku":"PerGB2018","disableLocalAuth":true,"publicNetworkAccessIngestion":"Enabled","publicNetworkAccessQuery":"Enabled"}` | 6 |
+| 21 | `APP_INSIGHTS` | Application Insights | `{"applicationType":"web","samplingPercentage":100,"disableLocalAuth":true,"publicNetworkAccessIngestion":"Enabled","publicNetworkAccessQuery":"Enabled","agentExtensionVersion":"~3"}` | 6 |
+| 22 | `CONTAINER_REGISTRY` | Container Registry | `{"sku":"Standard","publicNetworkAccess":"Enabled","zoneRedundancy":false}` | 3 |
+| 23 | `CONTAINER_APPS_ENVIRONMENT` | Container Apps environment | `{"subnetAddressPrefix":"10.40.8.0/27","internal":false,"zoneRedundant":false,"workloadProfiles":[{"name":"Consumption","workloadProfileType":"Consumption"}],"publicNetworkAccess":"Enabled"}` | 5 |
+| 24 | `FRONT_DOOR` | Azure Front Door | `{"sku":"Standard_AzureFrontDoor"}` | 1 |
+| 25 | `SERVICE_BUS` | Service Bus namespace | `{"sku":"Standard","publicNetworkAccess":"Enabled"}` | 2 |
+| 26 | `CONTAINER_APP_POSTGRESQL_CONFIG` | Container App (one per app) | `{"registry":{"useDeployedRegistry":true},"containers":[{"name":"postgres","image":"{registry}/postgres:16-alpine","resources":{"cpu":1,"memory":"2Gi"},"env":[{"name":"POSTGRES_USER","value":"pikeadmin"},{"name":"POSTGRES_DB","value":"pikedb"},{"name":"POSTGRES_PASSWORD","secretRef":"postgres-password"},{"name":"PGDATA","value":"/var/lib/postgresql/data/pgdata"}],"probes":[{"type":"Liveness","tcpSocket":{"port":5432},"periodSeconds":30,"failureThreshold":3}],"volumeMounts":[{"volumeName":"pgdata","mountPath":"/var/lib/postgresql/data"}]}],"volumes":[{"name":"pgdata","storageType":"EmptyDir"}],"ingress":{"external":false,"transport":"tcp","targetPort":5432,"exposedPort":5432},"scale":{"minReplicas":1,"maxReplicas":1}}` | 1 object |
+| 27 | `CONTAINER_APP_BACKEND_CONFIG` | Container App (one per app) | `{"workloadProfileName":"Consumption","registry":{"useDeployedRegistry":true},"keyVault":{"useDeployedKeyVault":true},"containers":[{"name":"backend","image":"{registry}/pike-backend:1.0.0","resources":{"cpu":0.5,"memory":"1Gi"},"env":[{"name":"DATABASE_URL","secretRef":"database-url"},{"name":"FRONTEND_URL","value":"https://app.example.com"}],"probes":[{"type":"Startup","httpGet":{"path":"/health","port":8000},"initialDelaySeconds":10,"periodSeconds":10,"failureThreshold":30},{"type":"Liveness","httpGet":{"path":"/health","port":8000},"periodSeconds":30,"failureThreshold":3},{"type":"Readiness","httpGet":{"path":"/health","port":8000},"periodSeconds":10,"failureThreshold":3}]}],"ingress":{"external":true,"targetPort":8000,"transport":"auto","allowInsecure":false,"corsPolicy":{"allowedOrigins":["https://app.example.com"],"allowedMethods":["GET","POST","PUT","PATCH","DELETE","OPTIONS"],"allowedHeaders":["*"],"allowCredentials":true}},"scale":{"minReplicas":1,"maxReplicas":3,"rules":[{"name":"http-scaling","http":{"metadata":{"concurrentRequests":"50"}}},{"name":"cpu-scaling","custom":{"type":"cpu","metadata":{"type":"Utilization","value":"70"}}}]},"secrets":[{"name":"database-url","keyVaultUrl":"{keyVault}/secrets/database-url","identity":"created"}]}` | 1 object |
+| 28 | `CONTAINER_APP_FRONTEND_CONFIG` | Container App (one per app) | `{"registry":{"useDeployedRegistry":true},"containers":[{"name":"frontend","image":"{registry}/pike-frontend:1.0.0","resources":{"cpu":0.25,"memory":"0.5Gi"},"probes":[{"type":"Liveness","httpGet":{"path":"/health","port":80},"initialDelaySeconds":10,"periodSeconds":30}]}],"ingress":{"external":true,"targetPort":80,"transport":"auto"},"scale":{"minReplicas":1,"maxReplicas":3,"rules":[{"name":"http-scaling","http":{"metadata":{"concurrentRequests":"100"}}}]}}` | 1 object |
+| 29 | `CONTAINER_APP_RUNTIME_CONFIG` | Container App (one per app) | `{"registry":{"useDeployedRegistry":true},"keyVault":{"useDeployedKeyVault":true},"containers":[{"name":"runtime","image":"{registry}/pike-runtime:1.0.0","resources":{"cpu":0.5,"memory":"1Gi"},"env":[{"name":"PIKE_RUNTIME_KEY","secretRef":"runtime-key"},{"name":"POLL_INTERVAL","value":"2"},{"name":"PYTHONUNBUFFERED","value":"1"}]}],"scale":{"minReplicas":1,"maxReplicas":3,"rules":[{"name":"cpu-scale","custom":{"type":"cpu","metadata":{"type":"Utilization","value":"70"}}}]},"secrets":[{"name":"runtime-key","keyVaultUrl":"{keyVault}/secrets/runtime-key","identity":"created"}]}` | 1 object |
 
-**Total:** 20 variables, 96 settings.
+**Total:** 29 variables. Each grouped variable is one GitHub variable; its keys become flat names when the workflow runs.
+
+**Optional keys** (not in the JSON unless set; add a key to the group to turn the setting on):
+- `BACKUP`: weeklyRetentionWeeks, weeklyRetentionDay, monthlyRetentionMonths, yearlyRetentionYears, crossRegionRestore, softDeleteState, softDeleteRetentionDays, immutabilityState, publicNetworkAccess, crossSubscriptionRestore, alertActionGroupId
+- `CONTAINER_REGISTRY`: options (JSON object, for example `{"privateEndpoint":{"enabled":true,"subnetName":"snet-app","privateDnsZoneId":""}}`)
+- `CONTAINER_APPS_ENVIRONMENT`: privateEndpoint, peerEncryption, mtls, identityType, nfsStorages
+- `LOG_ANALYTICS`: capacityReservationGb
+- `FRONT_DOOR`: responseTimeoutSeconds, originGroups, routes, customDomains, ruleSets, wafPolicy
+- `SERVICE_BUS`: capacity, zoneRedundant, queues, topics, grants, privateEndpointSubnetId, privateDnsZoneId
+- `LOG_ANALYTICS_WORKSPACE_ID` is a separate flat variable (not in a group), shared by all modules.
 
 **Notes on the JSON:**
-- `TRUE` and `FALSE` are written as JSON booleans (`true` and `false`). Numbers are written as numbers.
-- `APP_SERVICE` runtime is written as `DOTNETCORE|8.0`, the decoded form of `DOTNETCORE&#124;8.0`. Confirm the value in GitHub before using it.
-- `RESOURCE_TAGS` placeholders (`<owner>`, `<cost-center>`, `<data-class>`) are kept as they appear and must be filled in.
+- `TRUE` and `FALSE` are JSON booleans; numbers are JSON numbers; `version` values stay strings.
+- `APP_SERVICE` runtime is `DOTNETCORE|8.0` (decoded from `DOTNETCORE&#124;8.0`). Confirm the value in GitHub before using it.
+- `RESOURCE_TAGS` is inside `AZURE_CONTEXT` as `tags`; replace the placeholders `<owner>`, `<cost-center>` and `<data-class>` before use.
 - `APP_SERVICE` subnet `10.0.20.0/24` is outside the virtual network range `10.40.0.0/16`. Check it before use.
+- The four Container App variables are one per app and are not part of a group. Their values are in the JSON table above; the secrets they need are described in the section below.
+
+---
+
+## Container Apps: Configuration Values
+
+Each `CONTAINER_APP_<ROLE>_CONFIG` is one GitHub variable holding a single-line JSON object, shown in the JSON table above.
+
+**Secrets (GitHub secrets, not variables):** `CONTAINER_APP_<ROLE>_SECRETS`, a JSON object of name to value, for example `{"postgres-password":"<strong password>"}` for PostgreSQL. Key Vault secrets referenced by the configs are added to the vault separately.
+
+---
+
+## Private Endpoints and Private DNS Zones
+
+Three modules can create a private endpoint, and the private DNS zones they use. The private DNS zone and private endpoint modules have no variables of their own. Each parent module sets them up from its group, and a private endpoint is created only when its switch is on.
+
+| S.No | Module | Group variable and key | JSON to add | Private DNS zone | Notes |
+|---|---|---|---|---|---|
+| 1 | Container Registry (Premium) | `CONTAINER_REGISTRY` → `options` | `{"options":{"privateEndpoint":{"enabled":true,"subnetName":"snet-app","privateDnsZoneId":""}}}` | `privatelink.azurecr.io`, created in the resource group when `privateDnsZoneId` is empty | Premium only. Sets the flat variable `CONTAINER_REGISTRY_OPTIONS` |
+| 2 | Container Apps environment | `CONTAINER_APPS_ENVIRONMENT` → `privateEndpoint` | `{"privateEndpoint":{"enabled":true,"subnetName":"snet-app","privateDnsZoneId":""}}` | `privatelink.<region>.azurecontainerapps.io`, created when `privateDnsZoneId` is empty | Needs `publicNetworkAccess` = `Disabled` |
+| 3 | Service Bus namespace (Premium) | `SERVICE_BUS` → `privateEndpointSubnetId` and `privateDnsZoneId` | `{"privateEndpointSubnetId":"<subnet resource ID>","privateDnsZoneId":"<zone resource ID>"}` | `privatelink.servicebus.windows.net`, must already exist | The workflow requires the zone ID with the subnet ID, and Premium SKU |
+| 4 | PostgreSQL flexible server | `POSTGRESQL` → `privateDnsZoneName` | `{"privateDnsZoneName":"privatelink.postgres.database.azure.com"}` | `privatelink.postgres.database.azure.com`, created by the PostgreSQL module and linked to the VNet | Already in the `POSTGRESQL` group; no private endpoint is needed for this one |
+
+**Rules**
+- `subnetName` defaults to `snet-<purpose>` when left out.
+- An empty `privateDnsZoneId` means the module creates the zone in the resource group and links it to the VNet.
+- Leave the private endpoint keys out to keep the feature off. The module defaults apply.
