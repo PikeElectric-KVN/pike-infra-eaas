@@ -1,0 +1,13 @@
+2026-12-15T09:46:22.5920000Z Requested labels: self-hosted, X64, Windows
+2026-12-15T09:46:22.5920000Z Job defined at: PikeElectric/pike-infra-eaas/.github/workflows/validate-workflows.yml@refs/heads/dev
+2026-12-15T09:46:22.5920000Z Reusable workflow chain:
+2026-12-15T09:46:22.5920000Z PikeElectric/pike-infra-eaas/.github/workflows/deploy.yml@refs/heads/dev (0ee48ecbdbed50088d6f829970cbc658f0641378)
+2026-12-15T09:46:22.5920000Z -> PikeElectric/pike-infra-eaas/.github/workflows/validate-workflows.yml@refs/heads/dev (0ee48ecbdbed50088d6f829970cbc658f0641378)
+2026-12-15T09:46:22.5920000Z Waiting for a runner to pick up this job...
+2026-12-15T09:46:22.6100000Z Job is about to start running on the runner: 
+2026-12-15T09:46:22.5900000Z Evaluating prechecks.if
+2026-12-15T09:46:22.5900000Z Evaluating: success()
+2026-12-15T09:46:22.5900000Z Result: true
+2026-12-15T09:46:22.5900000Z Evaluating prechecks.validate.if
+2026-12-15T09:46:22.5900000Z Evaluating: success()
+2026-12-15T09:46:22.5900000Z Result: true

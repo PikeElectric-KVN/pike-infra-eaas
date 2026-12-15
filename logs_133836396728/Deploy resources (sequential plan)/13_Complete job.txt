@@ -1,0 +1,5 @@
+﻿2026-12-15T10:43:02.6467905Z Evaluate and set job outputs
+2026-12-15T10:43:02.6669570Z Set output 'results-json'
+2026-12-15T10:43:02.6676899Z Set output 'failed-keys'
+2026-12-15T10:43:02.6680814Z Cleaning up orphan processes
+2026-12-15T10:43:02.7039813Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/github-script@v7, azure/login@v2. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
