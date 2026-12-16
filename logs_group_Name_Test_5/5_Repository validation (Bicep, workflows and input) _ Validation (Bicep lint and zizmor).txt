@@ -1,0 +1,432 @@
+﻿2026-12-16T15:00:33.2791324Z Current runner version: '2.338.2'
+2026-12-16T15:00:33.2801463Z Runner name: 'azuv-ghrunner01'
+2026-12-16T15:00:33.2802605Z Runner group name: 'default'
+2026-12-16T15:00:33.2803751Z Machine name: 'azuv-ghrunner01'
+2026-12-16T15:00:33.2807824Z ##[group]GITHUB_TOKEN Permissions
+2026-12-16T15:00:33.2812355Z Contents: read
+2026-12-16T15:00:33.2813148Z Metadata: read
+2026-12-16T15:00:33.2813923Z ##[endgroup]
+2026-12-16T15:00:33.2816931Z Secret source: Actions
+2026-12-16T15:00:33.2818148Z Cache mode: write
+2026-12-16T15:00:33.2819080Z Prepare workflow directory
+2026-12-16T15:00:33.3872424Z Prepare all required actions
+2026-12-16T15:00:33.4008437Z Getting action download info
+2026-12-16T15:00:33.8717497Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-16T15:00:34.2643601Z Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+2026-12-16T15:00:35.4100318Z Uses: PikeElectric/pike-infra-eaas/.github/workflows/validate-workflows.yml@refs/heads/dev (c4164fe2505a783b1e9bbea191f91ed0a74894d2)
+2026-12-16T15:00:35.4113435Z Complete job name: Repository validation (Bicep, workflows and input) / Validation (Bicep lint and zizmor)
+2026-12-16T15:00:35.7082300Z ##[group]Run actions/checkout@v4
+2026-12-16T15:00:35.7085143Z with:
+2026-12-16T15:00:35.7086498Z   repository: PikeElectric/pike-infra-eaas
+2026-12-16T15:00:35.7099766Z   token: ***
+2026-12-16T15:00:35.7101138Z   ssh-strict: true
+2026-12-16T15:00:35.7102413Z   ssh-user: git
+2026-12-16T15:00:35.7103801Z   persist-credentials: true
+2026-12-16T15:00:35.7105368Z   clean: true
+2026-12-16T15:00:35.7106631Z   sparse-checkout-cone-mode: true
+2026-12-16T15:00:35.7108079Z   fetch-depth: 1
+2026-12-16T15:00:35.7109325Z   fetch-tags: false
+2026-12-16T15:00:35.7110675Z   show-progress: true
+2026-12-16T15:00:35.7112039Z   lfs: false
+2026-12-16T15:00:35.7113199Z   submodules: false
+2026-12-16T15:00:35.7114645Z   set-safe-directory: true
+2026-12-16T15:00:35.7116230Z   allow-unsafe-pr-checkout: false
+2026-12-16T15:00:35.7118753Z ##[endgroup]
+2026-12-16T15:00:41.0943496Z Syncing repository: PikeElectric/pike-infra-eaas
+2026-12-16T15:00:41.0947214Z ##[group]Getting Git version info
+2026-12-16T15:00:41.0948558Z Working directory is 'f:\actions-runner\_work\pike-infra-eaas\pike-infra-eaas'
+2026-12-16T15:00:41.0950646Z [command]"C:\Program Files\Git\cmd\git.exe" version
+2026-12-16T15:00:41.0951639Z git version 2.42.0.windows.2
+2026-12-16T15:00:41.0954494Z ##[endgroup]
+2026-12-16T15:00:41.0963115Z Temporarily overriding HOME='f:\actions-runner\_work\_temp\0610b011-4fe7-4fbc-a533-b3d8c01ad211' before making global git config changes
+2026-12-16T15:00:41.0965231Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-16T15:00:41.0967230Z [command]"C:\Program Files\Git\cmd\git.exe" config --global --add safe.directory f:\actions-runner\_work\pike-infra-eaas\pike-infra-eaas
+2026-12-16T15:00:41.0970413Z [command]"C:\Program Files\Git\cmd\git.exe" config --local --get remote.origin.url
+2026-12-16T15:00:41.0971756Z https://github.com/PikeElectric/pike-infra-eaas
+2026-12-16T15:00:41.0974535Z ##[group]Removing previously created refs, to avoid conflicts
+2026-12-16T15:00:41.0976102Z [command]"C:\Program Files\Git\cmd\git.exe" rev-parse --symbolic-full-name --verify --quiet HEAD
+2026-12-16T15:00:41.0977378Z refs/heads/dev
+2026-12-16T15:00:41.0979437Z [command]"C:\Program Files\Git\cmd\git.exe" checkout --detach
+2026-12-16T15:00:41.0980815Z HEAD is now at c4164fe Merge pull request #162 from PikeElectric/feature
+2026-12-16T15:00:41.0993778Z ##[endgroup]
+2026-12-16T15:00:41.0994762Z [command]"C:\Program Files\Git\cmd\git.exe" submodule status
+2026-12-16T15:00:41.1264797Z ##[group]Cleaning the repository
+2026-12-16T15:00:41.1282710Z [command]"C:\Program Files\Git\cmd\git.exe" clean -ffdx
+2026-12-16T15:00:41.2258348Z Removing artifacts/
+2026-12-16T15:00:41.2357181Z [command]"C:\Program Files\Git\cmd\git.exe" reset --hard HEAD
+2026-12-16T15:00:41.4664545Z HEAD is now at c4164fe Merge pull request #162 from PikeElectric/feature
+2026-12-16T15:00:41.5166963Z ##[endgroup]
+2026-12-16T15:00:41.5203372Z ##[group]Disabling automatic garbage collection
+2026-12-16T15:00:41.6051707Z [command]"C:\Program Files\Git\cmd\git.exe" config --local gc.auto 0
+2026-12-16T15:00:41.8733380Z ##[endgroup]
+2026-12-16T15:00:41.9143847Z ##[group]Setting up auth
+2026-12-16T15:00:41.9383525Z [command]"C:\Program Files\Git\cmd\git.exe" config --local --name-only --get-regexp core\.sshCommand
+2026-12-16T15:00:42.0627102Z [command]"C:\Program Files\Git\cmd\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+2026-12-16T15:00:44.4090761Z [command]"C:\Program Files\Git\cmd\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-16T15:00:44.6173063Z [command]"C:\Program Files\Git\cmd\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+2026-12-16T15:00:47.2087082Z [command]"C:\Program Files\Git\cmd\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-16T15:00:47.3229556Z [command]"C:\Program Files\Git\cmd\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+2026-12-16T15:00:49.9779770Z [command]"C:\Program Files\Git\cmd\git.exe" config --local http.https://github.com/.extraheader "AUTHORIZATION: basic ***"
+2026-12-16T15:00:50.1277740Z ##[endgroup]
+2026-12-16T15:00:50.1306354Z ##[group]Fetching the repository
+2026-12-16T15:00:50.1316864Z [command]"C:\Program Files\Git\cmd\git.exe" -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +c4164fe2505a783b1e9bbea191f91ed0a74894d2:refs/remotes/origin/dev
+2026-12-16T15:00:51.9822403Z ##[endgroup]
+2026-12-16T15:00:51.9823738Z ##[group]Determining the checkout info
+2026-12-16T15:00:51.9824880Z ##[endgroup]
+2026-12-16T15:00:51.9825902Z [command]"C:\Program Files\Git\cmd\git.exe" sparse-checkout disable
+2026-12-16T15:00:51.9828311Z [command]"C:\Program Files\Git\cmd\git.exe" config --local --unset-all extensions.worktreeConfig
+2026-12-16T15:00:51.9830570Z ##[group]Checking out the ref
+2026-12-16T15:00:51.9832017Z [command]"C:\Program Files\Git\cmd\git.exe" checkout --progress --force -B dev refs/remotes/origin/dev
+2026-12-16T15:00:51.9833381Z branch 'dev' set up to track 'origin/dev'.
+2026-12-16T15:00:51.9834290Z Your branch is up to date with 'origin/dev'.
+2026-12-16T15:00:51.9835148Z Switched to and reset branch 'dev'
+2026-12-16T15:00:51.9837154Z ##[endgroup]
+2026-12-16T15:00:51.9838838Z [command]"C:\Program Files\Git\cmd\git.exe" log -1 --format=%H
+2026-12-16T15:00:51.9839842Z c4164fe2505a783b1e9bbea191f91ed0a74894d2
+2026-12-16T15:00:52.0574529Z ##[group]Run $ErrorActionPreference = "Stop"
+2026-12-16T15:00:52.0575553Z [36;1m$ErrorActionPreference = "Stop"[0m
+2026-12-16T15:00:52.0576147Z [36;1m$bicep = Join-Path $env:RUNNER_TEMP "bicep.exe"[0m
+2026-12-16T15:00:52.0577237Z [36;1mInvoke-WebRequest -Uri "https://github.com/Azure/bicep/releases/latest/download/bicep-win-x64.exe" -OutFile $bicep[0m
+2026-12-16T15:00:52.0578387Z [36;1mif (-not (Test-Path -LiteralPath $bicep)) { throw "Bicep CLI download failed." }[0m
+2026-12-16T15:00:52.0579174Z [36;1m"BICEP_CLI_PATH=$bicep" | Add-Content $env:GITHUB_ENV[0m
+2026-12-16T15:00:52.0579804Z [36;1m& $bicep --version[0m
+2026-12-16T15:00:52.0580492Z [36;1mif ($LASTEXITCODE -ne 0) { throw "Bicep CLI verification failed." }[0m
+2026-12-16T15:00:52.0625614Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-12-16T15:00:52.0626366Z ##[endgroup]
+2026-12-16T15:01:05.3095205Z Bicep CLI version 0.50.24 (5c5b830cbb)
+2026-12-16T15:01:05.4417891Z ##[group]Run $ErrorActionPreference = "Stop"
+2026-12-16T15:01:05.4420389Z [36;1m$ErrorActionPreference = "Stop"[0m
+2026-12-16T15:01:05.4421244Z [36;1m$reportDir = Join-Path $env:RUNNER_TEMP "pike-validation"[0m
+2026-12-16T15:01:05.4422266Z [36;1mNew-Item -ItemType Directory -Path $reportDir -Force | Out-Null[0m
+2026-12-16T15:01:05.4423294Z [36;1m$results = [System.Collections.Generic.List[object]]::new()[0m
+2026-12-16T15:01:05.4424327Z [36;1m$files = @(Get-ChildItem -Path . -Filter "*.bicep" -File -Recurse |[0m
+2026-12-16T15:01:05.4425406Z [36;1m  Where-Object { $_.FullName -notmatch '[\\/](\.git|\.bicep-cache)[\\/]' } |[0m
+2026-12-16T15:01:05.4426331Z [36;1m  Sort-Object FullName)[0m
+2026-12-16T15:01:05.4426877Z [36;1m[0m
+2026-12-16T15:01:05.4427647Z [36;1mif (-not $env:BICEP_CLI_PATH -or -not (Test-Path -LiteralPath $env:BICEP_CLI_PATH)) {[0m
+2026-12-16T15:01:05.4429512Z [36;1m  $results.Add([pscustomobject]@{ File="(repository)"; Status="FAIL"; Severity="Error"; Code=""; Line=""; Finding="Bicep CLI was not installed. See Stage 1." })[0m
+2026-12-16T15:01:05.4430991Z [36;1m} elseif ($files.Count -eq 0) {[0m
+2026-12-16T15:01:05.4432289Z [36;1m  $results.Add([pscustomobject]@{ File="(repository)"; Status="FAIL"; Severity="Error"; Code=""; Line=""; Finding="No Bicep files were found." })[0m
+2026-12-16T15:01:05.4433576Z [36;1m} else {[0m
+2026-12-16T15:01:05.4434036Z [36;1m  foreach ($file in $files) {[0m
+2026-12-16T15:01:05.4434957Z [36;1m    $relativePath = [IO.Path]::GetRelativePath((Get-Location).Path, $file.FullName)[0m
+2026-12-16T15:01:05.4436029Z [36;1m    Write-Host "::group::Bicep lint: $relativePath"[0m
+2026-12-16T15:01:05.4437093Z [36;1m    # bicep lint writes diagnostics to the console; do not let stderr lines stop the step.[0m
+2026-12-16T15:01:05.4438151Z [36;1m    $ErrorActionPreference = "Continue"[0m
+2026-12-16T15:01:05.4438965Z [36;1m    $output = & $env:BICEP_CLI_PATH lint $file.FullName 2>&1[0m
+2026-12-16T15:01:05.4439763Z [36;1m    $exitCode = $LASTEXITCODE[0m
+2026-12-16T15:01:05.4440395Z [36;1m    $ErrorActionPreference = "Stop"[0m
+2026-12-16T15:01:05.4441580Z [36;1m    $diagnostics = @($output | ForEach-Object { "$_".Trim() } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })[0m
+2026-12-16T15:01:05.4442738Z [36;1m    $matched = 0[0m
+2026-12-16T15:01:05.4443303Z [36;1m    foreach ($diagnostic in $diagnostics) {[0m
+2026-12-16T15:01:05.4443965Z [36;1m      $severity = "Info"[0m
+2026-12-16T15:01:05.4444804Z [36;1m      if ($diagnostic -match '(?i)\b(error|failed)\b') { $severity = "Error" }[0m
+2026-12-16T15:01:05.4445949Z [36;1m      elseif ($diagnostic -match '(?i)\bwarning\b') { $severity = "Warning" }[0m
+2026-12-16T15:01:05.4447268Z [36;1m      # BCP codes for compiler errors; named rules (for example no-unused-params) for linter findings.[0m
+2026-12-16T15:01:05.4448347Z [36;1m      $code = ""[0m
+2026-12-16T15:01:05.4449118Z [36;1m      if ($diagnostic -match '\b(BCP\d+)\b') { $code = $Matches[1] }[0m
+2026-12-16T15:01:05.4450336Z [36;1m      elseif ($diagnostic -match '(?:Warning|Error|Info)\s+([a-z][a-z0-9-]+):') { $code = $Matches[1] }[0m
+2026-12-16T15:01:05.4451357Z [36;1m      $line = ""[0m
+2026-12-16T15:01:05.4452142Z [36;1m      if ($diagnostic -match '\((\d+),(\d+)\)') { $line = $Matches[1] }[0m
+2026-12-16T15:01:05.4453287Z [36;1m      elseif ($diagnostic -match ':(\d+):(\d+)') { $line = $Matches[1] }[0m
+2026-12-16T15:01:05.4454326Z [36;1m      if ($exitCode -ne 0 -and $severity -eq "Info") { $severity = "Error" }[0m
+2026-12-16T15:01:05.4455648Z [36;1m      $status = if ($severity -eq "Error") { "FAIL" } elseif ($severity -eq "Warning") { "WARNING" } else { "INFO" }[0m
+2026-12-16T15:01:05.4457453Z [36;1m      $results.Add([pscustomobject]@{ File=$relativePath; Status=$status; Severity=$severity; Code=$code; Line=$line; Finding=$diagnostic })[0m
+2026-12-16T15:01:05.4458758Z [36;1m      $matched++[0m
+2026-12-16T15:01:05.4459243Z [36;1m    }[0m
+2026-12-16T15:01:05.4462188Z [36;1m    if ($exitCode -ne 0 -and $matched -eq 0) {[0m
+2026-12-16T15:01:05.4464740Z [36;1m      $results.Add([pscustomobject]@{ File=$relativePath; Status="FAIL"; Severity="Error"; Code=""; Line=""; Finding="Bicep lint failed with exit code $exitCode and returned no diagnostic text." })[0m
+2026-12-16T15:01:05.4466540Z [36;1m    } elseif ($exitCode -eq 0 -and $matched -eq 0) {[0m
+2026-12-16T15:01:05.4467983Z [36;1m      $results.Add([pscustomobject]@{ File=$relativePath; Status="PASS"; Severity="None"; Code=""; Line=""; Finding="No lint findings." })[0m
+2026-12-16T15:01:05.4469244Z [36;1m    }[0m
+2026-12-16T15:01:05.4469706Z [36;1m    Write-Host "::endgroup::"[0m
+2026-12-16T15:01:05.4470278Z [36;1m  }[0m
+2026-12-16T15:01:05.4470679Z [36;1m}[0m
+2026-12-16T15:01:05.4471104Z [36;1m[0m
+2026-12-16T15:01:05.4472084Z [36;1m$results | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $reportDir "bicep-findings.json") -Encoding UTF8[0m
+2026-12-16T15:01:05.4473398Z [36;1m$failed = @($results | Where-Object Status -eq "FAIL").Count[0m
+2026-12-16T15:01:05.4474544Z [36;1mWrite-Host "Bicep lint completed for $($files.Count) file(s); error findings: $failed."[0m
+2026-12-16T15:01:05.4476020Z [36;1mif ($failed -gt 0) { Write-Warning "Bicep findings were recorded. Continuing to the remaining stages." }[0m
+2026-12-16T15:01:05.4531244Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-12-16T15:01:05.4532032Z env:
+2026-12-16T15:01:05.4532698Z   BICEP_CLI_PATH: f:\actions-runner\_work\_temp\bicep.exe
+2026-12-16T15:01:05.4533402Z ##[endgroup]
+2026-12-16T15:01:06.6454327Z ##[group]Bicep lint: modules\access\pim\pim.bicep
+2026-12-16T15:01:08.2617098Z ##[endgroup]
+2026-12-16T15:01:08.2630664Z ##[group]Bicep lint: modules\access\rbac\RBAC_resource_group.bicep
+2026-12-16T15:01:09.9142854Z ##[endgroup]
+2026-12-16T15:01:09.9156080Z ##[group]Bicep lint: modules\access\rbac\RBAC_resource.bicep
+2026-12-16T15:01:11.6165163Z ##[endgroup]
+2026-12-16T15:01:11.6188573Z ##[group]Bicep lint: modules\access\rbac\RBAC_subscription.bicep
+2026-12-16T15:01:13.5819263Z ##[endgroup]
+2026-12-16T15:01:13.5820141Z ##[group]Bicep lint: modules\ai\openai.bicep
+2026-12-16T15:01:14.7822876Z ##[endgroup]
+2026-12-16T15:01:14.7837011Z ##[group]Bicep lint: modules\app-insights\appInsights.bicep
+2026-12-16T15:01:16.5805149Z ##[endgroup]
+2026-12-16T15:01:16.5815132Z ##[group]Bicep lint: modules\appservice\appService.bicep
+2026-12-16T15:01:18.7394448Z ##[endgroup]
+2026-12-16T15:01:18.7403661Z ##[group]Bicep lint: modules\bastion\bastion.bicep
+2026-12-16T15:01:21.8584227Z ##[endgroup]
+2026-12-16T15:01:21.8592746Z ##[group]Bicep lint: modules\bastion\bastionHost.bicep
+2026-12-16T15:01:24.8007366Z ##[endgroup]
+2026-12-16T15:01:24.8021624Z ##[group]Bicep lint: modules\communication-services\communicationServices.bicep
+2026-12-16T15:01:26.4450520Z ##[endgroup]
+2026-12-16T15:01:26.4460115Z ##[group]Bicep lint: modules\compute\backup.bicep
+2026-12-16T15:01:28.1337041Z ##[endgroup]
+2026-12-16T15:01:28.1347512Z ##[group]Bicep lint: modules\compute\vm.bicep
+2026-12-16T15:01:30.6798145Z ##[endgroup]
+2026-12-16T15:01:30.6817843Z ##[group]Bicep lint: modules\container-platform\container-apps\containerApp.bicep
+2026-12-16T15:01:32.5962335Z ##[endgroup]
+2026-12-16T15:01:32.5976349Z ##[group]Bicep lint: modules\container-platform\container-apps\containerAppsEnvironment.bicep
+2026-12-16T15:01:34.9651590Z ##[endgroup]
+2026-12-16T15:01:34.9665644Z ##[group]Bicep lint: modules\container-platform\container-apps\environmentDefaultDomainZone.bicep
+2026-12-16T15:01:36.5818794Z ##[endgroup]
+2026-12-16T15:01:36.5836045Z ##[group]Bicep lint: modules\container-platform\container-registry\containerRegistry.bicep
+2026-12-16T15:01:38.9880099Z ##[endgroup]
+2026-12-16T15:01:38.9895047Z ##[group]Bicep lint: modules\data-factory\dataFactory.bicep
+2026-12-16T15:01:42.5967837Z ##[endgroup]
+2026-12-16T15:01:42.5976433Z ##[group]Bicep lint: modules\data-lake\dataLake.bicep
+2026-12-16T15:01:44.6043738Z ##[endgroup]
+2026-12-16T15:01:44.6047703Z ##[group]Bicep lint: modules\database\postgresql.bicep
+2026-12-16T15:01:46.7045217Z ##[endgroup]
+2026-12-16T15:01:46.7052227Z ##[group]Bicep lint: modules\database\sql.bicep
+2026-12-16T15:01:48.5027799Z ##[endgroup]
+2026-12-16T15:01:48.5035401Z ##[group]Bicep lint: modules\databricks\databricks.bicep
+2026-12-16T15:01:50.5737843Z ##[endgroup]
+2026-12-16T15:01:50.5748528Z ##[group]Bicep lint: modules\event-grid\eventGrid.bicep
+2026-12-16T15:01:52.3368640Z ##[endgroup]
+2026-12-16T15:01:52.3382909Z ##[group]Bicep lint: modules\fabric\fabricCapacity.bicep
+2026-12-16T15:01:53.9881662Z ##[endgroup]
+2026-12-16T15:01:53.9888926Z ##[group]Bicep lint: modules\loadbalancer\lb.bicep
+2026-12-16T15:01:56.0013455Z ##[endgroup]
+2026-12-16T15:01:56.0022040Z ##[group]Bicep lint: modules\log-analytics\logAnalytics.bicep
+2026-12-16T15:01:57.5946079Z ##[endgroup]
+2026-12-16T15:01:57.5966623Z ##[group]Bicep lint: modules\logic-app\logicApp.bicep
+2026-12-16T15:01:59.3205212Z ##[endgroup]
+2026-12-16T15:01:59.3213191Z ##[group]Bicep lint: modules\networking\applicationGateway.bicep
+2026-12-16T15:02:01.7409076Z ##[endgroup]
+2026-12-16T15:02:01.7416852Z ##[group]Bicep lint: modules\networking\applicationGatewaySubnet.bicep
+2026-12-16T15:02:03.7322276Z ##[endgroup]
+2026-12-16T15:02:03.7329664Z ##[group]Bicep lint: modules\networking\azure-front-door\frontDoor.bicep
+2026-12-16T15:02:06.1585478Z ##[endgroup]
+2026-12-16T15:02:06.1597519Z ##[group]Bicep lint: modules\networking\azure-front-door\frontDoorCustomDomain.bicep
+2026-12-16T15:02:08.0958528Z ##[endgroup]
+2026-12-16T15:02:08.0981674Z ##[group]Bicep lint: modules\networking\azure-front-door\frontDoorDnsRecords.bicep
+2026-12-16T15:02:09.6460023Z ##[endgroup]
+2026-12-16T15:02:09.6478673Z ##[group]Bicep lint: modules\networking\azure-front-door\frontDoorWaf.bicep
+2026-12-16T15:02:11.1742091Z ##[endgroup]
+2026-12-16T15:02:11.1749031Z ##[group]Bicep lint: modules\networking\natGateway.bicep
+2026-12-16T15:02:13.0637337Z ##[endgroup]
+2026-12-16T15:02:13.0673817Z ##[group]Bicep lint: modules\networking\nsg.bicep
+2026-12-16T15:02:14.6466505Z ##[endgroup]
+2026-12-16T15:02:14.6473143Z ##[group]Bicep lint: modules\networking\private-dns-zone\privateDnsZone.bicep
+2026-12-16T15:02:16.1493551Z ##[endgroup]
+2026-12-16T15:02:16.1501260Z ##[group]Bicep lint: modules\networking\private-endpoint\privateEndpoint.bicep
+2026-12-16T15:02:17.7851068Z ##[endgroup]
+2026-12-16T15:02:17.7858275Z ##[group]Bicep lint: modules\networking\routetable.bicep
+2026-12-16T15:02:19.4072670Z ##[endgroup]
+2026-12-16T15:02:19.4077214Z ##[group]Bicep lint: modules\networking\subnet.bicep
+2026-12-16T15:02:21.4233622Z ##[endgroup]
+2026-12-16T15:02:21.4241143Z ##[group]Bicep lint: modules\networking\vnet.bicep
+2026-12-16T15:02:23.1914189Z ##[endgroup]
+2026-12-16T15:02:23.1921933Z ##[group]Bicep lint: modules\power-bi\powerBiEmbedded.bicep
+2026-12-16T15:02:24.8165792Z ##[endgroup]
+2026-12-16T15:02:24.8172976Z ##[group]Bicep lint: modules\redis\redis.bicep
+2026-12-16T15:02:26.6096723Z ##[endgroup]
+2026-12-16T15:02:26.6106293Z ##[group]Bicep lint: modules\RG\resourcegroup.bicep
+2026-12-16T15:02:28.1684389Z ##[endgroup]
+2026-12-16T15:02:28.1692152Z ##[group]Bicep lint: modules\security\keyvault.bicep
+2026-12-16T15:02:29.7588790Z ##[endgroup]
+2026-12-16T15:02:29.7596768Z ##[group]Bicep lint: modules\service-bus\serviceBus.bicep
+2026-12-16T15:02:31.6315139Z ##[endgroup]
+2026-12-16T15:02:31.6331536Z ##[group]Bicep lint: modules\storage\storageAccount.bicep
+2026-12-16T15:02:33.3961442Z ##[endgroup]
+2026-12-16T15:02:33.4406044Z Bicep lint completed for 45 file(s); error findings: 0.
+2026-12-16T15:02:33.5372153Z ##[group]Run $ErrorActionPreference = "Stop"
+2026-12-16T15:02:33.5373006Z [36;1m$ErrorActionPreference = "Stop"[0m
+2026-12-16T15:02:33.5373617Z [36;1m$reportDir = Join-Path $env:RUNNER_TEMP "pike-validation"[0m
+2026-12-16T15:02:33.5374468Z [36;1mNew-Item -ItemType Directory -Path $reportDir -Force | Out-Null[0m
+2026-12-16T15:02:33.5375190Z [36;1m$jsonPath = Join-Path $reportDir "zizmor.json"[0m
+2026-12-16T15:02:33.5376772Z [36;1m$metaPath = Join-Path $reportDir "zizmor-meta.txt"[0m
+2026-12-16T15:02:33.5377331Z [36;1mtry {[0m
+2026-12-16T15:02:33.5378104Z [36;1m  $release = Invoke-RestMethod -Uri "https://api.github.com/repos/zizmorcore/zizmor/releases/latest" -Headers @{[0m
+2026-12-16T15:02:33.5379091Z [36;1m    Accept = "application/vnd.github+json"[0m
+2026-12-16T15:02:33.5379653Z [36;1m    "User-Agent" = "PIKE-validation"[0m
+2026-12-16T15:02:33.5380146Z [36;1m  }[0m
+2026-12-16T15:02:33.5381096Z [36;1m  $asset = $release.assets | Where-Object { $_.name -eq "zizmor-x86_64-pc-windows-msvc.zip" } | Select-Object -First 1[0m
+2026-12-16T15:02:33.5382155Z [36;1m  if ($null -eq $asset) { throw "Windows x64 zizmor release asset not found." }[0m
+2026-12-16T15:02:33.5382923Z [36;1m  $zip = Join-Path $env:RUNNER_TEMP "zizmor.zip"[0m
+2026-12-16T15:02:33.5383566Z [36;1m  $dest = Join-Path $env:RUNNER_TEMP "zizmor"[0m
+2026-12-16T15:02:33.5384324Z [36;1m  Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $zip[0m
+2026-12-16T15:02:33.5385107Z [36;1m  if (Test-Path $dest) { Remove-Item $dest -Recurse -Force }[0m
+2026-12-16T15:02:33.5385833Z [36;1m  Expand-Archive -Path $zip -DestinationPath $dest -Force[0m
+2026-12-16T15:02:33.5386711Z [36;1m  $exe = Get-ChildItem $dest -Filter "zizmor.exe" -Recurse -File | Select-Object -First 1[0m
+2026-12-16T15:02:33.5387652Z [36;1m  if ($null -eq $exe) { throw "zizmor.exe was not found in the downloaded archive." }[0m
+2026-12-16T15:02:33.5388582Z [36;1m  # Findings are written to JSON but do not make the scan step fail.[0m
+2026-12-16T15:02:33.5389365Z [36;1m  # Real scanner/runtime errors still return a non-zero exit code.[0m
+2026-12-16T15:02:33.5390428Z [36;1m  $result = & $exe.FullName --no-exit-codes --format=json-v1 .github/workflows 2> (Join-Path $reportDir "zizmor-stderr.txt")[0m
+2026-12-16T15:02:33.5391374Z [36;1m  $code = $LASTEXITCODE[0m
+2026-12-16T15:02:33.5391899Z [36;1m  $result | Out-File $jsonPath -Encoding utf8[0m
+2026-12-16T15:02:33.5392526Z [36;1m  "ExitCode=$code" | Set-Content $metaPath[0m
+2026-12-16T15:02:33.5393155Z [36;1m  "Version=$($release.tag_name)" | Add-Content $metaPath[0m
+2026-12-16T15:02:33.5393972Z [36;1m  if ($code -ne 0) { throw "zizmor execution failed with exit code $code." }[0m
+2026-12-16T15:02:33.5394649Z [36;1m} catch {[0m
+2026-12-16T15:02:33.5395249Z [36;1m  if (-not (Test-Path $jsonPath)) { "[]" | Set-Content $jsonPath -Encoding UTF8 }[0m
+2026-12-16T15:02:33.5396000Z [36;1m  "ExitCode=1" | Set-Content $metaPath[0m
+2026-12-16T15:02:33.5396508Z [36;1m  throw[0m
+2026-12-16T15:02:33.5396865Z [36;1m}[0m
+2026-12-16T15:02:33.5433518Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-12-16T15:02:33.5434306Z env:
+2026-12-16T15:02:33.5434762Z   BICEP_CLI_PATH: f:\actions-runner\_work\_temp\bicep.exe
+2026-12-16T15:02:33.5435345Z ##[endgroup]
+2026-12-16T15:02:43.7542383Z ##[group]Run $ErrorActionPreference = "Stop"
+2026-12-16T15:02:43.7543433Z [36;1m$ErrorActionPreference = "Stop"[0m
+2026-12-16T15:02:43.7544206Z [36;1m$dir = Join-Path $env:RUNNER_TEMP "pike-validation"[0m
+2026-12-16T15:02:43.7545160Z [36;1mNew-Item -ItemType Directory -Path $dir -Force | Out-Null[0m
+2026-12-16T15:02:43.7546223Z [36;1m$yamlRows = [System.Collections.Generic.List[object]]::new()[0m
+2026-12-16T15:02:43.7547037Z [36;1m[0m
+2026-12-16T15:02:43.7547509Z [36;1m$zPath = Join-Path $dir "zizmor.json"[0m
+2026-12-16T15:02:43.7548180Z [36;1m$zFindings = @()[0m
+2026-12-16T15:02:43.7548713Z [36;1m$zParseOk = $false[0m
+2026-12-16T15:02:43.7549288Z [36;1mif (Test-Path $zPath) {[0m
+2026-12-16T15:02:43.7549859Z [36;1m  try {[0m
+2026-12-16T15:02:43.7550729Z [36;1m    $zFindings = @(Get-Content $zPath -Raw | ConvertFrom-Json -ErrorAction Stop)[0m
+2026-12-16T15:02:43.7551791Z [36;1m    $zParseOk = $true[0m
+2026-12-16T15:02:43.7552448Z [36;1m  } catch {[0m
+2026-12-16T15:02:43.7554139Z [36;1m    $yamlRows.Add([pscustomobject]@{ Tool="zizmor"; Status="ERROR"; Severity=""; WorkflowFile=""; Line=""; Finding="Could not parse zizmor JSON: $($_.Exception.Message)" })[0m
+2026-12-16T15:02:43.7556131Z [36;1m  }[0m
+2026-12-16T15:02:43.7556485Z [36;1m}[0m
+2026-12-16T15:02:43.7556868Z [36;1m[0m
+2026-12-16T15:02:43.7557407Z [36;1mif ($zParseOk -and $zFindings.Count -gt 0) {[0m
+2026-12-16T15:02:43.7558240Z [36;1m  foreach ($finding in $zFindings) {[0m
+2026-12-16T15:02:43.7558976Z [36;1m    $locations = @($finding.locations)[0m
+2026-12-16T15:02:43.7559676Z [36;1m    if ($locations.Count -eq 0) {[0m
+2026-12-16T15:02:43.7560365Z [36;1m      $yamlRows.Add([pscustomobject]@{[0m
+2026-12-16T15:02:43.7561265Z [36;1m        Tool="zizmor"; Status="FINDING"; Severity=[string]$finding.determinations.severity[0m
+2026-12-16T15:02:43.7562102Z [36;1m        WorkflowFile=""; Line=""[0m
+2026-12-16T15:02:43.7562854Z [36;1m        Finding=("Audit: " + [string]$finding.ident + " | " + [string]$finding.desc)[0m
+2026-12-16T15:02:43.7563567Z [36;1m      })[0m
+2026-12-16T15:02:43.7563961Z [36;1m      continue[0m
+2026-12-16T15:02:43.7564511Z [36;1m    }[0m
+2026-12-16T15:02:43.7565063Z [36;1m    foreach ($location in $locations) {[0m
+2026-12-16T15:02:43.7566005Z [36;1m      $file = [string]$location.symbolic.key.Local.verbatim_path[0m
+2026-12-16T15:02:43.7566793Z [36;1m      $row = $location.concrete.location.start_point.row[0m
+2026-12-16T15:02:43.7567549Z [36;1m      $line = if ($null -ne $row) { [int]$row + 1 } else { "" }[0m
+2026-12-16T15:02:43.7568283Z [36;1m      $yamlRows.Add([pscustomobject]@{[0m
+2026-12-16T15:02:43.7569312Z [36;1m        Tool="zizmor"; Status="FINDING"; Severity=[string]$finding.determinations.severity[0m
+2026-12-16T15:02:43.7570352Z [36;1m        WorkflowFile=$file; Line=$line[0m
+2026-12-16T15:02:43.7571365Z [36;1m        Finding=("Audit: " + [string]$finding.ident + " | " + [string]$finding.desc + " | " + [string]$finding.url)[0m
+2026-12-16T15:02:43.7572462Z [36;1m      })[0m
+2026-12-16T15:02:43.7572893Z [36;1m    }[0m
+2026-12-16T15:02:43.7573231Z [36;1m  }[0m
+2026-12-16T15:02:43.7573562Z [36;1m} elseif ($zParseOk) {[0m
+2026-12-16T15:02:43.7574854Z [36;1m  $yamlRows.Add([pscustomobject]@{ Tool="zizmor"; Status="PASS"; Severity=""; WorkflowFile=""; Line=""; Finding="No workflow findings detected." })[0m
+2026-12-16T15:02:43.7576459Z [36;1m} elseif (-not (Test-Path $zPath)) {[0m
+2026-12-16T15:02:43.7577799Z [36;1m  $yamlRows.Add([pscustomobject]@{ Tool="zizmor"; Status="NOT RUN"; Severity=""; WorkflowFile=""; Line=""; Finding="zizmor did not produce a report." })[0m
+2026-12-16T15:02:43.7579016Z [36;1m}[0m
+2026-12-16T15:02:43.7579329Z [36;1m[0m
+2026-12-16T15:02:43.7579824Z [36;1m$yamlCsv = Join-Path (Get-Location) "pike-yaml-validation.csv"[0m
+2026-12-16T15:02:43.7580951Z [36;1m$yamlRows.ToArray() | Export-Csv -LiteralPath $yamlCsv -NoTypeInformation -Encoding utf8[0m
+2026-12-16T15:02:43.7584375Z [36;1mWrite-Host "Created zizmor report: $yamlCsv ($($yamlRows.Count) rows)"[0m
+2026-12-16T15:02:43.7620511Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-12-16T15:02:43.7621015Z env:
+2026-12-16T15:02:43.7621362Z   BICEP_CLI_PATH: f:\actions-runner\_work\_temp\bicep.exe
+2026-12-16T15:02:43.7621792Z ##[endgroup]
+2026-12-16T15:02:45.0292724Z Created zizmor report: F:\actions-runner\_work\pike-infra-eaas\pike-infra-eaas\pike-yaml-validation.csv (56 rows)
+2026-12-16T15:02:45.2122345Z ##[group]Run $ErrorActionPreference = "Stop"
+2026-12-16T15:02:45.2123370Z [36;1m$ErrorActionPreference = "Stop"[0m
+2026-12-16T15:02:45.2124202Z [36;1m$dir = Join-Path $env:RUNNER_TEMP "pike-validation"[0m
+2026-12-16T15:02:45.2125234Z [36;1mNew-Item -ItemType Directory -Path $dir -Force | Out-Null[0m
+2026-12-16T15:02:45.2126370Z [36;1m$bicepRows = [System.Collections.Generic.List[object]]::new()[0m
+2026-12-16T15:02:45.2127432Z [36;1m$bicepPath = Join-Path $dir "bicep-findings.json"[0m
+2026-12-16T15:02:45.2128204Z [36;1mif (Test-Path $bicepPath) {[0m
+2026-12-16T15:02:45.2129169Z [36;1m  foreach ($finding in @(Get-Content $bicepPath -Raw | ConvertFrom-Json)) {[0m
+2026-12-16T15:02:45.2130750Z [36;1m    $bicepRows.Add([pscustomobject]@{[0m
+2026-12-16T15:02:45.2131867Z [36;1m      BicepFile=$finding.File; Status=$finding.Status; Severity=$finding.Severity[0m
+2026-12-16T15:02:45.2133334Z [36;1m      RuleCode=$finding.Code; Line=$finding.Line; Finding=$finding.Finding[0m
+2026-12-16T15:02:45.2134289Z [36;1m    })[0m
+2026-12-16T15:02:45.2134680Z [36;1m  }[0m
+2026-12-16T15:02:45.2135071Z [36;1m} else {[0m
+2026-12-16T15:02:45.2136603Z [36;1m  $bicepRows.Add([pscustomobject]@{ BicepFile="(repository)"; Status="NOT RUN"; Severity=""; RuleCode=""; Line=""; Finding="Bicep lint did not produce findings." })[0m
+2026-12-16T15:02:45.2138332Z [36;1m}[0m
+2026-12-16T15:02:45.2138752Z [36;1m[0m
+2026-12-16T15:02:45.2139484Z [36;1m$bicepCsv = Join-Path (Get-Location) "pike-bicep-validation.csv"[0m
+2026-12-16T15:02:45.2140916Z [36;1m$bicepRows.ToArray() | Export-Csv -LiteralPath $bicepCsv -NoTypeInformation -Encoding utf8[0m
+2026-12-16T15:02:45.2142458Z [36;1mWrite-Host "Created Bicep lint report: $bicepCsv ($($bicepRows.Count) rows)"[0m
+2026-12-16T15:02:45.2186762Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-12-16T15:02:45.2187271Z env:
+2026-12-16T15:02:45.2188040Z   BICEP_CLI_PATH: f:\actions-runner\_work\_temp\bicep.exe
+2026-12-16T15:02:45.2188622Z ##[endgroup]
+2026-12-16T15:02:46.2480091Z Created Bicep lint report: F:\actions-runner\_work\pike-infra-eaas\pike-infra-eaas\pike-bicep-validation.csv (53 rows)
+2026-12-16T15:02:46.4790531Z ##[group]Run actions/upload-artifact@v4
+2026-12-16T15:02:46.4791289Z with:
+2026-12-16T15:02:46.4791771Z   name: PIKE-Validation-CSV-49826801446
+2026-12-16T15:02:46.4792658Z   path: pike-yaml-validation.csv
+pike-bicep-validation.csv
+
+2026-12-16T15:02:46.4793485Z   if-no-files-found: warn
+2026-12-16T15:02:46.4793970Z   retention-days: 30
+2026-12-16T15:02:46.4794407Z   compression-level: 6
+2026-12-16T15:02:46.4794848Z   overwrite: false
+2026-12-16T15:02:46.4795321Z   include-hidden-files: false
+2026-12-16T15:02:46.4795798Z env:
+2026-12-16T15:02:46.4796224Z   BICEP_CLI_PATH: f:\actions-runner\_work\_temp\bicep.exe
+2026-12-16T15:02:46.4796928Z ##[endgroup]
+2026-12-16T15:02:46.8316430Z (node:5284) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-16T15:02:46.8323204Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-16T15:02:46.8427258Z Multiple search paths detected. Calculating the least common ancestor of all paths
+2026-12-16T15:02:46.8435102Z The least common ancestor is f:\actions-runner\_work\pike-infra-eaas\pike-infra-eaas. This will be the root directory of the artifact
+2026-12-16T15:02:46.8436853Z With the provided path, there will be 2 files uploaded
+2026-12-16T15:02:46.8441657Z Artifact name is valid!
+2026-12-16T15:02:46.8444761Z Root directory input is valid!
+2026-12-16T15:02:47.0860134Z Beginning upload of artifact content to blob storage
+2026-12-16T15:02:47.1170896Z (node:5284) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-12-16T15:02:47.1624965Z Uploaded bytes 2247
+2026-12-16T15:02:47.1825007Z Finished uploading artifact content to blob storage!
+2026-12-16T15:02:47.1827287Z SHA256 digest of uploaded artifact zip is e44d8f04719f92e9654afaa61dc2b9edae0a213f75fdf7f8bb2a2b91e093f20a
+2026-12-16T15:02:47.1829091Z Finalizing artifact upload
+2026-12-16T15:02:47.5966085Z Artifact PIKE-Validation-CSV-49826801446.zip successfully finalized. Artifact ID 17012414641
+2026-12-16T15:02:47.5968372Z Artifact PIKE-Validation-CSV-49826801446 has been successfully uploaded! Final size is 2247 bytes. Artifact ID is 17012414641
+2026-12-16T15:02:47.5990476Z Artifact download URL: https://github.com/PikeElectric/pike-infra-eaas/actions/runs/49826801446/artifacts/17012414641
+2026-12-16T15:02:47.6773899Z ##[group]Run $failed = @()
+2026-12-16T15:02:47.6774630Z [36;1m$failed = @()[0m
+2026-12-16T15:02:47.6775141Z [36;1mforeach ($step in @([0m
+2026-12-16T15:02:47.6775943Z [36;1m  @{ Name="Stage 1 - Bicep installation"; Outcome="success" },[0m
+2026-12-16T15:02:47.6776971Z [36;1m  @{ Name="Stage 2 - Bicep lint"; Outcome="success" },[0m
+2026-12-16T15:02:47.6777997Z [36;1m  @{ Name="Stage 3 - zizmor validation"; Outcome="success" },[0m
+2026-12-16T15:02:47.6779014Z [36;1m  @{ Name="Stage 4 - zizmor CSV"; Outcome="success" },[0m
+2026-12-16T15:02:47.6779990Z [36;1m  @{ Name="Stage 5 - Bicep lint CSV"; Outcome="success" }[0m
+2026-12-16T15:02:47.6780806Z [36;1m)) {[0m
+2026-12-16T15:02:47.6781633Z [36;1m  if ($step.Outcome -ne "success") { $failed += "$($step.Name): $($step.Outcome)" }[0m
+2026-12-16T15:02:47.6782693Z [36;1m}[0m
+2026-12-16T15:02:47.6783124Z [36;1m[0m
+2026-12-16T15:02:47.6783584Z [36;1mif ($failed.Count -gt 0) {[0m
+2026-12-16T15:02:47.6784536Z [36;1m  Write-Warning "One or more stages reported errors:"[0m
+2026-12-16T15:02:47.6785529Z [36;1m  $failed | ForEach-Object { Write-Warning $_ }[0m
+2026-12-16T15:02:47.6786746Z [36;1m  Write-Host "The job continued and attempted to generate and upload the reports."[0m
+2026-12-16T15:02:47.6787854Z [36;1m} else {[0m
+2026-12-16T15:02:47.6788514Z [36;1m  Write-Host "All stages completed successfully."[0m
+2026-12-16T15:02:47.6789338Z [36;1m}[0m
+2026-12-16T15:02:47.6790268Z [36;1mWrite-Host "Validation findings are informational and do not block this workflow."[0m
+2026-12-16T15:02:47.6847088Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-12-16T15:02:47.6847923Z env:
+2026-12-16T15:02:47.6848505Z   BICEP_CLI_PATH: f:\actions-runner\_work\_temp\bicep.exe
+2026-12-16T15:02:47.6849287Z ##[endgroup]
+2026-12-16T15:02:48.6958399Z All stages completed successfully.
+2026-12-16T15:02:48.7004387Z Validation findings are informational and do not block this workflow.
+2026-12-16T15:02:48.8995626Z Post job cleanup.
+2026-12-16T15:02:49.1560733Z [command]"C:\Program Files\Git\cmd\git.exe" version
+2026-12-16T15:02:49.2909225Z git version 2.42.0.windows.2
+2026-12-16T15:02:49.3050707Z Temporarily overriding HOME='f:\actions-runner\_work\_temp\f7cf36a7-5c33-41e8-b1fb-c0cc7da745ed' before making global git config changes
+2026-12-16T15:02:49.3052954Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-16T15:02:49.3071254Z [command]"C:\Program Files\Git\cmd\git.exe" config --global --add safe.directory f:\actions-runner\_work\pike-infra-eaas\pike-infra-eaas
+2026-12-16T15:02:49.4457529Z [command]"C:\Program Files\Git\cmd\git.exe" config --local --name-only --get-regexp core\.sshCommand
+2026-12-16T15:02:49.6086745Z [command]"C:\Program Files\Git\cmd\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+2026-12-16T15:02:51.8868740Z [command]"C:\Program Files\Git\cmd\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-16T15:02:52.0345198Z http.https://github.com/.extraheader
+2026-12-16T15:02:52.1036670Z [command]"C:\Program Files\Git\cmd\git.exe" config --local --unset-all http.https://github.com/.extraheader
+2026-12-16T15:02:52.2437819Z [command]"C:\Program Files\Git\cmd\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+2026-12-16T15:02:54.6989878Z [command]"C:\Program Files\Git\cmd\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-16T15:02:54.9013366Z [command]"C:\Program Files\Git\cmd\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+2026-12-16T15:02:57.7854790Z Cleaning up orphan processes
+2026-12-16T15:02:57.8082082Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
