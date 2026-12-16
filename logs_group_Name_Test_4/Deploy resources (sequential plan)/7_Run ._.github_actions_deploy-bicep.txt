@@ -1,0 +1,901 @@
+﻿2026-12-16T10:18:44.3651213Z Prepare all required actions
+2026-12-16T10:18:44.3652341Z Getting action download info
+2026-12-16T10:18:44.6634361Z ##[group]Run ./.github/actions/deploy-bicep
+2026-12-16T10:18:44.6635264Z with:
+2026-12-16T10:18:44.6713746Z   plan: [{"key":"resourceGroup","label":"Resource Group","template":"modules/RG/resourcegroup.bicep","scope":"subscription","type":"Microsoft.Resources/resourceGroups","moduleName":"modules/RG/resourcegroup.bicep","deploymentName":"pike-rg-49772736253-1","values":{"environmentName":"dev","workload":"shared-infra","location":"eastus","nameSeed":"58010905-319f-4882-8170-54c6db81d322"},"variables":{"tags":"RESOURCE_TAGS"},"secrets":{},"optionalVariables":{},"optionalSecrets":{},"applyWhenSecretsSet":false,"optionalJsonVariable":"","imageImportsVariable":"","skipIfExistsType":"","expectedName":"rg-shared-infra-dev","dependsOn":[],"orderedAfter":[],"reason":"Prerequisite of logAnalyticsWorkspace (added automatically)","autoAdded":true,"githubEnvironment":"dev"},{"key":"logAnalyticsWorkspace","label":"Log Analytics Workspace","template":"modules/log-analytics/logAnalytics.bicep","scope":"resourceGroup","type":"Microsoft.OperationalInsights/workspaces","moduleName":"modules/log-analytics/logAnalytics.bicep","deploymentName":"pike-log-49772736253-1","values":{"environmentName":"dev","workload":"shared-infra","location":"eastus"},"variables":{"skuName":"LOG_ANALYTICS_SKU","retentionInDays":"LOG_ANALYTICS_RETENTION_DAYS","dailyQuotaGb":"LOG_ANALYTICS_DAILY_QUOTA_GB","disableLocalAuth":"LOG_ANALYTICS_DISABLE_LOCAL_AUTH","publicNetworkAccessForIngestion":"LOG_ANALYTICS_PUBLIC_NETWORK_ACCESS_INGESTION","publicNetworkAccessForQuery":"LOG_ANALYTICS_PUBLIC_NETWORK_ACCESS_QUERY","tags":"RESOURCE_TAGS"},"secrets":{},"optionalVariables":{"capacityReservationLevel":"LOG_ANALYTICS_CAPACITY_RESERVATION_GB"},"optionalSecrets":{},"applyWhenSecretsSet":false,"optionalJsonVariable":"","imageImportsVariable":"","skipIfExistsType":"","expectedName":"log-pike-dev","dependsOn":["resourceGroup"],"orderedAfter":[],"reason":"Requested in input.json","autoAdded":false,"githubEnvironment":"dev"},{"key":"natGateway","label":"NAT Gateway","template":"modules/networking/natGateway.bicep","scope":"resourceGroup","type":"Microsoft.Network/natGateways","moduleName":"modules/networking/natGateway.bicep","deploymentName":"pike-ng-49772736253-1","values":{"environmentName":"dev","workload":"shared-infra","location":"eastus"},"variables":{"idleTimeoutInMinutes":"NAT_GATEWAY_IDLE_TIMEOUT_IN_MINUTES","tags":"RESOURCE_TAGS"},"secrets":{},"optionalVariables":{"publicIpZones":"NAT_GATEWAY_PUBLIC_IP_ZONES","diagnosticWorkspaceId":"LOG_ANALYTICS_WORKSPACE_ID"},"optionalSecrets":{},"applyWhenSecretsSet":false,"optionalJsonVariable":"","imageImportsVariable":"","skipIfExistsType":"","expectedName":"ng-pike-dev","dependsOn":["resourceGroup"],"orderedAfter":[],"reason":"Requested in input.json","autoAdded":false,"githubEnvironment":"dev"},{"key":"virtualNetwork","label":"Virtual Network","template":"modules/networking/vnet.bicep","scope":"resourceGroup","type":"Microsoft.Network/virtualNetworks","moduleName":"modules/networking/vnet.bicep","deploymentName":"pike-vnet-49772736253-1","values":{"environmentName":"dev","workload":"shared-infra","location":"eastus"},"variables":{"addressPrefixes":"VNET_ADDRESS_PREFIXES","dnsServers":"VNET_DNS_SERVERS","tags":"RESOURCE_TAGS"},"secrets":{},"optionalVariables":{},"optionalSecrets":{},"applyWhenSecretsSet":false,"optionalJsonVariable":"","imageImportsVariable":"","skipIfExistsType":"Microsoft.Network/virtualNetworks","expectedName":"","dependsOn":["resourceGroup"],"orderedAfter":[],"reason":"Prerequisite of databricks (added automatically)","autoAdded":true,"githubEnvironment":"dev"},{"key":"keyVault","label":"Key Vault","template":"modules/security/keyvault.bicep","scope":"resourceGroup","type":"Microsoft.KeyVault/vaults","moduleName":"modules/security/keyvault.bicep","deploymentName":"pike-kv-49772736253-1","values":{"environmentName":"dev","workload":"shared-infra","location":"eastus","purpose":"app"},"variables":{"skuName":"KEY_VAULT_SKU","skuFamily":"KEY_VAULT_SKU_FAMILY","enableRbacAuthorization":"KEY_VAULT_RBAC_AUTHORIZATION","enablePurgeProtection":"KEY_VAULT_PURGE_PROTECTION","softDeleteRetentionInDays":"KEY_VAULT_SOFT_DELETE_RETENTION_DAYS","publicNetworkAccess":"KEY_VAULT_PUBLIC_NETWORK_ACCESS","tags":"RESOURCE_TAGS"},"secrets":{},"optionalVariables":{},"optionalSecrets":{"secretValues":"KEY_VAULT_SECRETS"},"applyWhenSecretsSet":true,"optionalJsonVariable":"","imageImportsVariable":"","skipIfExistsType":"","expectedName":"","dependsOn":["resourceGroup"],"orderedAfter":[],"reason":"Requested in input.json","autoAdded":false,"githubEnvironment":"dev"},{"key":"serviceBus","label":"Service Bus Namespace","template":"modules/service-bus/serviceBus.bicep","scope":"resourceGroup","type":"Microsoft.ServiceBus/namespaces","moduleName":"modules/service-bus/serviceBus.bicep","deploymentName":"pike-sbns-49772736253-1","values":{"environmentName":"dev","workload":"shared-infra","location":"eastus"},"variables":{"skuName":"SERVICE_BUS_SKU","publicNetworkAccess":"SERVICE_BUS_PUBLIC_NETWORK_ACCESS","tags":"RESOURCE_TAGS"},"secrets":{},"optionalVariables":{"capacity":"SERVICE_BUS_CAPACITY","zoneRedundant":"SERVICE_BUS_ZONE_REDUNDANT","queues":"SERVICE_BUS_QUEUES","topics":"SERVICE_BUS_TOPICS","grants":"SERVICE_BUS_GRANTS","privateEndpointSubnetId":"SERVICE_BUS_PRIVATE_ENDPOINT_SUBNET_ID","privateDnsZoneId":"SERVICE_BUS_PRIVATE_DNS_ZONE_ID","diagnosticWorkspaceId":"LOG_ANALYTICS_WORKSPACE_ID"},"optionalSecrets":{},"applyWhenSecretsSet":false,"optionalJsonVariable":"","imageImportsVariable":"","skipIfExistsType":"","expectedName":"","dependsOn":["resourceGroup"],"orderedAfter":[],"reason":"Requested in input.json","autoAdded":false,"githubEnvironment":"dev"},{"key":"dataFactory","label":"Data Factory","template":"modules/data-factory/dataFactory.bicep","scope":"resourceGroup","type":"Microsoft.DataFactory/factories","moduleName":"modules/data-factory/dataFactory.bicep","deploymentName":"pike-adf-49772736253-1","values":{"environmentName":"dev","workload":"shared-infra","location":"eastus","purpose":"app"},"variables":{"publicNetworkAccess":"DATA_FACTORY_PUBLIC_NETWORK_ACCESS","tags":"RESOURCE_TAGS"},"secrets":{},"optionalVariables":{"managedVirtualNetwork":"DATA_FACTORY_MANAGED_VIRTUAL_NETWORK","dataLakeStorageAccountName":"DATA_FACTORY_DATA_LAKE_STORAGE_ACCOUNT_NAME","privateEndpointSubnetId":"DATA_FACTORY_PRIVATE_ENDPOINT_SUBNET_ID","privateDnsZoneId":"DATA_FACTORY_PRIVATE_DNS_ZONE_ID","portalPrivateDnsZoneId":"DATA_FACTORY_PORTAL_PRIVATE_DNS_ZONE_ID","diagnosticWorkspaceId":"LOG_ANALYTICS_WORKSPACE_ID"},"optionalSecrets":{},"applyWhenSecretsSet":false,"optionalJsonVariable":"","imageImportsVariable":"","skipIfExistsType":"","expectedName":"","dependsOn":["resourceGroup"],"orderedAfter":[],"reason":"Requested in input.json","autoAdded":false,"githubEnvironment":"dev"},{"key":"databricks","label":"Databricks Workspace","template":"modules/databricks/databricks.bicep","scope":"resourceGroup","type":"Microsoft.Databricks/workspaces","moduleName":"modules/databricks/databricks.bicep","deploymentName":"pike-dbw-49772736253-1","values":{"environmentName":"dev","workload":"shared-infra","location":"eastus","purpose":"app","natGatewayName":"ng-pike-dev"},"variables":{"skuName":"DATABRICKS_SKU","publicNetworkAccess":"DATABRICKS_PUBLIC_NETWORK_ACCESS","tags":"RESOURCE_TAGS"},"secrets":{},"optionalVariables":{"noPublicIp":"DATABRICKS_NO_PUBLIC_IP","hostSubnetAddressPrefix":"DATABRICKS_HOST_SUBNET_ADDRESS_PREFIX","containerSubnetAddressPrefix":"DATABRICKS_CONTAINER_SUBNET_ADDRESS_PREFIX","diagnosticWorkspaceId":"LOG_ANALYTICS_WORKSPACE_ID"},"optionalSecrets":{},"applyWhenSecretsSet":false,"optionalJsonVariable":"","imageImportsVariable":"","skipIfExistsType":"Microsoft.Databricks/workspaces","expectedName":"dbw-pike-app-dev","dependsOn":["virtualNetwork","natGateway"],"orderedAfter":[],"reason":"Requested in input.json","autoAdded":false,"githubEnvironment":"dev"},{"key":"eventGrid","label":"Event Grid Topic","template":"modules/event-grid/eventGrid.bicep","scope":"resourceGroup","type":"Microsoft.EventGrid/topics","moduleName":"modules/event-grid/eventGrid.bicep","deploymentName":"pike-evgt-49772736253-1","values":{"environmentName":"dev","workload":"shared-infra","location":"eastus","purpose":"app"},"variables":{"publicNetworkAccess":"EVENT_GRID_PUBLIC_NETWORK_ACCESS","tags":"RESOURCE_TAGS"},"secrets":{},"optionalVariables":{"allowedIpRanges":"EVENT_GRID_ALLOWED_IP_RANGES","inputSchema":"EVENT_GRID_INPUT_SCHEMA","disableLocalAuth":"EVENT_GRID_DISABLE_LOCAL_AUTH","grants":"EVENT_GRID_GRANTS","privateEndpointSubnetId":"EVENT_GRID_PRIVATE_ENDPOINT_SUBNET_ID","privateDnsZoneId":"EVENT_GRID_PRIVATE_DNS_ZONE_ID","diagnosticWorkspaceId":"LOG_ANALYTICS_WORKSPACE_ID"},"optionalSecrets":{},"applyWhenSecretsSet":false,"optionalJsonVariable":"","imageImportsVariable":"","skipIfExistsType":"","expectedName":"","dependsOn":["resourceGroup"],"orderedAfter":[],"reason":"Requested in input.json","autoAdded":false,"githubEnvironment":"dev"},{"key":"redis","label":"Azure Managed Redis","template":"modules/redis/redis.bicep","scope":"resourceGroup","type":"Microsoft.Cache/redisEnterprise","moduleName":"modules/redis/redis.bicep","deploymentName":"pike-redis-49772736253-1","values":{"environmentName":"dev","workload":"shared-infra","location":"eastus","purpose":"app"},"variables":{"skuName":"REDIS_SKU","highAvailability":"REDIS_HIGH_AVAILABILITY","publicNetworkAccess":"REDIS_PUBLIC_NETWORK_ACCESS","tags":"RESOURCE_TAGS"},"secrets":{},"optionalVariables":{"evictionPolicy":"REDIS_EVICTION_POLICY","clusteringPolicy":"REDIS_CLUSTERING_POLICY","accessPrincipalIds":"REDIS_ACCESS_PRINCIPAL_IDS","privateEndpointSubnetId":"REDIS_PRIVATE_ENDPOINT_SUBNET_ID","privateDnsZoneId":"REDIS_PRIVATE_DNS_ZONE_ID","diagnosticWorkspaceId":"LOG_ANALYTICS_WORKSPACE_ID"},"optionalSecrets":{},"applyWhenSecretsSet":false,"optionalJsonVariable":"","imageImportsVariable":"","skipIfExistsType":"","expectedName":"","dependsOn":["resourceGroup"],"orderedAfter":[],"reason":"Requested in input.json","autoAdded":false,"githubEnvironment":"dev"},{"key":"containerRegistry","label":"Container Registry","template":"modules/container-platform/container-registry/containerRegistry.bicep","scope":"resourceGroup","type":"Microsoft.ContainerRegistry/registries","moduleName":"modules/container-platform/container-registry/containerRegistry.bicep","deploymentName":"pike-cr-49772736253-1","values":{"environmentName":"dev","workload":"shared-infra","location":"eastus","purpose":"app"},"variables":{"skuName":"CONTAINER_REGISTRY_SKU","publicNetworkAccess":"CONTAINER_REGISTRY_PUBLIC_NETWORK_ACCESS","zoneRedundancy":"CONTAINER_REGISTRY_ZONE_REDUNDANCY","tags":"RESOURCE_TAGS"},"secrets":{},"optionalVariables":{"diagnosticWorkspaceId":"LOG_ANALYTICS_WORKSPACE_ID"},"optionalSecrets":{},"applyWhenSecretsSet":false,"optionalJsonVariable":"CONTAINER_REGISTRY_OPTIONS","imageImportsVariable":"CONTAINER_REGISTRY_IMPORTS","skipIfExistsType":"","expectedName":"","dependsOn":["resourceGroup"],"orderedAfter":[],"reason":"Requested in input.json","autoAdded":false,"githubEnvironment":"dev"},{"key":"containerAppsEnvironment","label":"Container Apps Environment","template":"modules/container-platform/container-apps/containerAppsEnvironment.bicep","scope":"resourceGroup","type":"Microsoft.App/managedEnvironments","moduleName":"modules/container-platform/container-apps/containerAppsEnvironment.bicep","deploymentName":"pike-cae-49772736253-1","values":{"environmentName":"dev","workload":"shared-infra","location":"eastus","purpose":"app"},"variables":{"subnetAddressPrefix":"CONTAINER_APPS_ENVIRONMENT_SUBNET_ADDRESS_PREFIX","internal":"CONTAINER_APPS_ENVIRONMENT_INTERNAL","zoneRedundant":"CONTAINER_APPS_ENVIRONMENT_ZONE_REDUNDANT","workloadProfiles":"CONTAINER_APPS_ENVIRONMENT_WORKLOAD_PROFILES","publicNetworkAccess":"CONTAINER_APPS_ENVIRONMENT_PUBLIC_NETWORK_ACCESS","tags":"RESOURCE_TAGS"},"secrets":{},"optionalVariables":{"peerTrafficEncryptionEnabled":"CONTAINER_APPS_ENVIRONMENT_PEER_ENCRYPTION","mtlsEnabled":"CONTAINER_APPS_ENVIRONMENT_MTLS","identityType":"CONTAINER_APPS_ENVIRONMENT_IDENTITY_TYPE","privateEndpoint":"CONTAINER_APPS_ENVIRONMENT_PRIVATE_ENDPOINT","nfsStorages":"CONTAINER_APPS_ENVIRONMENT_NFS_STORAGES","diagnosticWorkspaceId":"LOG_ANALYTICS_WORKSPACE_ID"},"optionalSecrets":{},"applyWhenSecretsSet":false,"optionalJsonVariable":"","imageImportsVariable":"","skipIfExistsType":"","expectedName":"","dependsOn":["virtualNetwork"],"orderedAfter":[],"reason":"Requested in input.json","autoAdded":false,"githubEnvironment":"dev"},{"key":"containerAppPostgresql","label":"Container App - PostgreSQL","template":"modules/container-platform/container-apps/containerApp.bicep","scope":"resourceGroup","type":"Microsoft.App/containerApps","moduleName":"modules/container-platform/container-apps/containerApp.bicep (psql)","deploymentName":"pike-capsql-49772736253-1","values":{"appRole":"psql","environmentName":"dev","workload":"shared-infra","location":"eastus","purpose":"app"},"variables":{"app":"CONTAINER_APP_POSTGRESQL_CONFIG","tags":"RESOURCE_TAGS"},"secrets":{},"optionalVariables":{"diagnosticWorkspaceId":"LOG_ANALYTICS_WORKSPACE_ID"},"optionalSecrets":{"secretValues":"CONTAINER_APP_POSTGRESQL_SECRETS"},"applyWhenSecretsSet":false,"optionalJsonVariable":"","imageImportsVariable":"","skipIfExistsType":"","expectedName":"","dependsOn":["containerAppsEnvironment","keyVault","containerRegistry"],"orderedAfter":[],"reason":"Requested in input.json","autoAdded":false,"githubEnvironment":"dev"},{"key":"containerAppBackend","label":"Container App - Backend","template":"modules/container-platform/container-apps/containerApp.bicep","scope":"resourceGroup","type":"Microsoft.App/containerApps","moduleName":"modules/container-platform/container-apps/containerApp.bicep (backend)","deploymentName":"pike-cabackend-49772736253-1","values":{"appRole":"backend","environmentName":"dev","workload":"shared-infra","location":"eastus","purpose":"app"},"variables":{"app":"CONTAINER_APP_BACKEND_CONFIG","tags":"RESOURCE_TAGS"},"secrets":{},"optionalVariables":{"diagnosticWorkspaceId":"LOG_ANALYTICS_WORKSPACE_ID"},"optionalSecrets":{"secretValues":"CONTAINER_APP_BACKEND_SECRETS"},"applyWhenSecretsSet":false,"optionalJsonVariable":"","imageImportsVariable":"","skipIfExistsType":"","expectedName":"","dependsOn":["containerAppsEnvironment","keyVault","containerRegistry","containerAppPostgresql"],"orderedAfter":[],"reason":"Requested in input.json","autoAdded":false,"githubEnvironment":"dev"},{"key":"containerAppFrontend","label":"Container App - Frontend","template":"modules/container-platform/container-apps/containerApp.bicep","scope":"resourceGroup","type":"Microsoft.App/containerApps","moduleName":"modules/container-platform/container-apps/containerApp.bicep (frontend)","deploymentName":"pike-cafrontend-49772736253-1","values":{"appRole":"frontend","environmentName":"dev","workload":"shared-infra","location":"eastus","purpose":"app"},"variables":{"app":"CONTAINER_APP_FRONTEND_CONFIG","tags":"RESOURCE_TAGS"},"secrets":{},"optionalVariables":{"diagnosticWorkspaceId":"LOG_ANALYTICS_WORKSPACE_ID"},"optionalSecrets":{"secretValues":"CONTAINER_APP_FRONTEND_SECRETS"},"applyWhenSecretsSet":false,"optionalJsonVariable":"","imageImportsVariable":"","skipIfExistsType":"","expectedName":"","dependsOn":["containerAppsEnvironment","keyVault","containerRegistry"],"orderedAfter":[],"reason":"Requested in input.json","autoAdded":false,"githubEnvironment":"dev"},{"key":"containerAppRuntime","label":"Container App - Runtime","template":"modules/container-platform/container-apps/containerApp.bicep","scope":"resourceGroup","type":"Microsoft.App/containerApps","moduleName":"modules/container-platform/container-apps/containerApp.bicep (runtime)","deploymentName":"pike-caruntime-49772736253-1","values":{"appRole":"runtime","environmentName":"dev","workload":"shared-infra","location":"eastus","purpose":"app"},"variables":{"app":"CONTAINER_APP_RUNTIME_CONFIG","tags":"RESOURCE_TAGS"},"secrets":{},"optionalVariables":{"diagnosticWorkspaceId":"LOG_ANALYTICS_WORKSPACE_ID"},"optionalSecrets":{"secretValues":"CONTAINER_APP_RUNTIME_SECRETS"},"applyWhenSecretsSet":false,"optionalJsonVariable":"","imageImportsVariable":"","skipIfExistsType":"","expectedName":"","dependsOn":["containerAppsEnvironment","keyVault","containerRegistry"],"orderedAfter":[],"reason":"Requested in input.json","autoAdded":false,"githubEnvironment":"dev"}]
+2026-12-16T10:18:44.6802769Z   resource-group: rg-shared-infra-dev
+2026-12-16T10:18:44.6803442Z   location: eastus
+2026-12-16T10:18:44.6873830Z   vars-json: {"APP_GATEWAY_BACKEND_HTTP_SETTINGS":"[{\"name\":\"http-settings-80\",\"port\":80,\"protocol\":\"Http\",\"requestTimeout\":30,\"cookieBasedAffinity\":\"Disabled\",\"probeName\":\"probe-http\"}]","APP_GATEWAY_BACKEND_POOLS":"[{\"name\":\"backend-pool-001\",\"backendAddresses\":[]}]","APP_GATEWAY_ENABLE_HTTP2":"true","APP_GATEWAY_FRONTEND_PORTS":"[{\"name\":\"port-http-80\",\"port\":80}]","APP_GATEWAY_HEALTH_PROBES":"[{\"name\":\"probe-http\",\"protocol\":\"Http\",\"host\":\"127.0.0.1\",\"path\":\"/health\",\"interval\":30,\"timeout\":30,\"unhealthyThreshold\":3,\"statusCodes\":[\"200-399\"]}]","APP_GATEWAY_LISTENERS":"[{\"name\":\"listener-public-http\",\"frontendIPConfigurationName\":\"frontend-public\",\"frontendPortName\":\"port-http-80\",\"protocol\":\"Http\"},{\"name\":\"listener-private-http\",\"frontendIPConfigurationName\":\"frontend-private\",\"frontendPortName\":\"port-http-80\",\"protocol\":\"Http\"}]","APP_GATEWAY_MAX_CAPACITY":"5","APP_GATEWAY_MIN_CAPACITY":"2","APP_GATEWAY_PRIVATE_FRONTEND_IP":"10.40.2.10","APP_GATEWAY_ROUTING_RULES":"[{\"name\":\"rule-public-http\",\"priority\":100,\"listenerName\":\"listener-public-http\",\"backendPoolName\":\"backend-pool-001\",\"httpSettingName\":\"http-settings-80\"},{\"name\":\"rule-private-http\",\"priority\":101,\"listenerName\":\"listener-private-http\",\"backendPoolName\":\"backend-pool-001\",\"httpSettingName\":\"http-settings-80\"}]","APP_GATEWAY_SKU":"Standard_v2","APP_GATEWAY_SUBNET_ADDRESS_PREFIX":"10.40.2.0/24","APP_INSIGHTS_APPLICATION_TYPE":"web","APP_INSIGHTS_SAMPLING_PERCENTAGE":"100","APP_INSIGHTS_DISABLE_LOCAL_AUTH":"true","APP_INSIGHTS_PUBLIC_NETWORK_ACCESS_INGESTION":"Enabled","APP_INSIGHTS_PUBLIC_NETWORK_ACCESS_QUERY":"Enabled","APP_INSIGHTS_AGENT_EXTENSION_VERSION":"~3","APP_SERVICE_ALLOWED_IP_RANGES":"[]","APP_SERVICE_ALWAYS_ON":"true","APP_SERVICE_APP_SETTINGS":"{}","APP_SERVICE_MIN_TLS_VERSION":"1.2","APP_SERVICE_PLAN_CAPACITY":"1","APP_SERVICE_PLAN_SKU":"S1","APP_SERVICE_PUBLIC_NETWORK_ACCESS":"Enabled","APP_SERVICE_ROUTE_ALL_TRAFFIC":"true","APP_SERVICE_RUNTIME":"DOTNETCORE|8.0","APP_SERVICE_SUBNET_ADDRESS_PREFIX":"10.40.4.0/24","APP_SERVICE_ZONE_REDUNDANT":"false","RESOURCE_TAGS":"{\"owner\":\"Infra\",\"cost-center\":\"CC-001\",\"data-class\":\"DC-002\",\"ManagedBy\":\"Bicep\"}","AZURE_OPENAI_PUBLIC_NETWORK_ACCESS":"Enabled","AZURE_OPENAI_SKU":"S0","AZURE_RESOURCE_GROUP_DEV":"rg-pike-modules-dev-cus-001","AZURE_SQL_ADMIN_USERNAME":"pikehexsqladmin","AZURE_SQL_CAPACITY":"5","AZURE_SQL_MAX_SIZE_GB":"2","AZURE_SQL_MIN_TLS_VERSION":"1.2","AZURE_SQL_PUBLIC_NETWORK_ACCESS":"Disabled","AZURE_SQL_SKU":"Basic","AZURE_SQL_TIER":"Basic","AZURE_SQL_VERSION":"12.0","BACKUP_STORAGE_REDUNDANCY":"LocallyRedundant","BACKUP_POLICY_TYPE":"Enhanced","BACKUP_SCHEDULE_TIME":"01:00","BACKUP_TIME_ZONE":"UTC","BACKUP_DAILY_RETENTION_DAYS":"14","BACKUP_INSTANT_RESTORE_DAYS":"2","BACKUP_WEEKLY_RETENTION_WEEKS":"0","BACKUP_WEEKLY_RETENTION_DAY":"Sunday","BACKUP_MONTHLY_RETENTION_MONTHS":"0","BACKUP_YEARLY_RETENTION_YEARS":"0","BACKUP_CROSS_REGION_RESTORE":"Disabled","BACKUP_SOFT_DELETE_STATE":"AlwaysON","BACKUP_SOFT_DELETE_RETENTION_DAYS":"14","BACKUP_IMMUTABILITY_STATE":"Disabled","BACKUP_PUBLIC_NETWORK_ACCESS":"Enabled","BACKUP_CROSS_SUBSCRIPTION_RESTORE":"Disabled","BACKUP_ALERT_ACTION_GROUP_ID":"","CONTAINER_APPS_ENVIRONMENT_SUBNET_ADDRESS_PREFIX":"10.40.8.0/27","CONTAINER_APPS_ENVIRONMENT_INTERNAL":"false","CONTAINER_APPS_ENVIRONMENT_ZONE_REDUNDANT":"false","CONTAINER_APPS_ENVIRONMENT_WORKLOAD_PROFILES":"[{\"name\":\"Consumption\",\"workloadProfileType\":\"Consumption\"}]","CONTAINER_APPS_ENVIRONMENT_PUBLIC_NETWORK_ACCESS":"Enabled","CONTAINER_APPS_ENVIRONMENT_PRIVATE_ENDPOINT":"{\"enabled\":false}","CONTAINER_APPS_ENVIRONMENT_PEER_ENCRYPTION":"true","CONTAINER_APPS_ENVIRONMENT_MTLS":"false","CONTAINER_APPS_ENVIRONMENT_IDENTITY_TYPE":"None","CONTAINER_APPS_ENVIRONMENT_NFS_STORAGES":"[]","CONTAINER_APP_BACKEND_CONFIG":"{\"workloadProfileName\":\"Consumption\",\"registry\":{\"useDeployedRegistry\":true},\"keyVault\":{\"useDeployedKeyVault\":true},\"containers\":[{\"name\":\"backend\",\"image\":\"{registry}/pike-backend:1.0.0\",\"resources\":{\"cpu\":0.5,\"memory\":\"1Gi\"},\"env\":[{\"name\":\"DATABASE_URL\",\"secretRef\":\"database-url\"},{\"name\":\"FRONTEND_URL\",\"value\":\"https://app.example.com\"}],\"probes\":[{\"type\":\"Startup\",\"httpGet\":{\"path\":\"/health\",\"port\":8000},\"initialDelaySeconds\":10,\"periodSeconds\":10,\"failureThreshold\":30},{\"type\":\"Liveness\",\"httpGet\":{\"path\":\"/health\",\"port\":8000},\"periodSeconds\":30,\"failureThreshold\":3},{\"type\":\"Readiness\",\"httpGet\":{\"path\":\"/health\",\"port\":8000},\"periodSeconds\":10,\"failureThreshold\":3}]}],\"ingress\":{\"external\":true,\"targetPort\":8000,\"transport\":\"auto\",\"allowInsecure\":false,\"corsPolicy\":{\"allowedOrigins\":[\"https://app.example.com\"],\"allowedMethods\":[\"GET\",\"POST\",\"PUT\",\"PATCH\",\"DELETE\",\"OPTIONS\"],\"allowedHeaders\":[\"*\"],\"allowCredentials\":true}},\"scale\":{\"minReplicas\":1,\"maxReplicas\":3,\"rules\":[{\"name\":\"http-scaling\",\"http\":{\"metadata\":{\"concurrentRequests\":\"50\"}}},{\"name\":\"cpu-scaling\",\"custom\":{\"type\":\"cpu\",\"metadata\":{\"type\":\"Utilization\",\"value\":\"70\"}}}]},\"secrets\":[{\"name\":\"database-url\",\"keyVaultUrl\":\"{keyVault}/secrets/database-url\",\"identity\":\"created\"}]}","CONTAINER_APP_FRONTEND_CONFIG":"{\"registry\":{\"useDeployedRegistry\":true},\"containers\":[{\"name\":\"frontend\",\"image\":\"{registry}/pike-frontend:1.0.0\",\"resources\":{\"cpu\":0.25,\"memory\":\"0.5Gi\"},\"probes\":[{\"type\":\"Liveness\",\"httpGet\":{\"path\":\"/health\",\"port\":80},\"initialDelaySeconds\":10,\"periodSeconds\":30}]}],\"ingress\":{\"external\":true,\"targetPort\":80,\"transport\":\"auto\"},\"scale\":{\"minReplicas\":1,\"maxReplicas\":3,\"rules\":[{\"name\":\"http-scaling\",\"http\":{\"metadata\":{\"concurrentRequests\":\"100\"}}}]}}","CONTAINER_APP_POSTGRESQL_CONFIG":"{\"registry\":{\"useDeployedRegistry\":true},\"containers\":[{\"name\":\"postgres\",\"image\":\"{registry}/postgres:16-alpine\",\"resources\":{\"cpu\":1,\"memory\":\"2Gi\"},\"env\":[{\"name\":\"POSTGRES_USER\",\"value\":\"pikeadmin\"},{\"name\":\"POSTGRES_DB\",\"value\":\"pikedb\"},{\"name\":\"POSTGRES_PASSWORD\",\"secretRef\":\"postgres-password\"},{\"name\":\"PGDATA\",\"value\":\"/var/lib/postgresql/data/pgdata\"}],\"probes\":[{\"type\":\"Liveness\",\"tcpSocket\":{\"port\":5432},\"periodSeconds\":30,\"failureThreshold\":3}],\"volumeMounts\":[{\"volumeName\":\"pgdata\",\"mountPath\":\"/var/lib/postgresql/data\"}]}],\"volumes\":[{\"name\":\"pgdata\",\"storageType\":\"EmptyDir\"}],\"ingress\":{\"external\":false,\"transport\":\"tcp\",\"targetPort\":5432,\"exposedPort\":5432},\"scale\":{\"minReplicas\":1,\"maxReplicas\":1}}","CONTAINER_APP_RUNTIME_CONFIG":"{\"registry\":{\"useDeployedRegistry\":true},\"keyVault\":{\"useDeployedKeyVault\":true},\"containers\":[{\"name\":\"runtime\",\"image\":\"{registry}/pike-runtime:1.0.0\",\"resources\":{\"cpu\":0.5,\"memory\":\"1Gi\"},\"env\":[{\"name\":\"PIKE_RUNTIME_KEY\",\"secretRef\":\"runtime-key\"},{\"name\":\"POLL_INTERVAL\",\"value\":\"2\"},{\"name\":\"PYTHONUNBUFFERED\",\"value\":\"1\"}]}],\"scale\":{\"minReplicas\":1,\"maxReplicas\":3,\"rules\":[{\"name\":\"cpu-scale\",\"custom\":{\"type\":\"cpu\",\"metadata\":{\"type\":\"Utilization\",\"value\":\"70\"}}}]},\"secrets\":[{\"name\":\"runtime-key\",\"keyVaultUrl\":\"{keyVault}/secrets/runtime-key\",\"identity\":\"created\"}]}","CONTAINER_REGISTRY_SKU":"Standard","CONTAINER_REGISTRY_PUBLIC_NETWORK_ACCESS":"Enabled","CONTAINER_REGISTRY_ZONE_REDUNDANCY":"false","CONTAINER_REGISTRY_IMPORTS":"[{\"source\":\"docker.io/library/postgres:16-alpine\",\"image\":\"postgres:16-alpine\"}]","CONTAINER_REGISTRY_OPTIONS":"{}","DATABRICKS_SKU":"premium","DATABRICKS_PUBLIC_NETWORK_ACCESS":"Enabled","DATABRICKS_NO_PUBLIC_IP":"true","DATABRICKS_HOST_SUBNET_ADDRESS_PREFIX":"10.40.5.0/24","DATABRICKS_CONTAINER_SUBNET_ADDRESS_PREFIX":"10.40.6.0/24","DATA_FACTORY_PUBLIC_NETWORK_ACCESS":"Enabled","DATA_FACTORY_MANAGED_VIRTUAL_NETWORK":"true","DATA_FACTORY_DATA_LAKE_STORAGE_ACCOUNT_NAME":"","DATA_FACTORY_PRIVATE_ENDPOINT_SUBNET_ID":"","DATA_FACTORY_PRIVATE_DNS_ZONE_ID":"","DATA_FACTORY_PORTAL_PRIVATE_DNS_ZONE_ID":"","EVENT_GRID_PUBLIC_NETWORK_ACCESS":"Enabled","EVENT_GRID_ALLOWED_IP_RANGES":"[]","EVENT_GRID_INPUT_SCHEMA":"EventGridSchema","EVENT_GRID_DISABLE_LOCAL_AUTH":"true","EVENT_GRID_GRANTS":"[]","EVENT_GRID_PRIVATE_ENDPOINT_SUBNET_ID":"","EVENT_GRID_PRIVATE_DNS_ZONE_ID":"","FRONT_DOOR_SKU":"Standard_AzureFrontDoor","FRONT_DOOR_RESPONSE_TIMEOUT_SECONDS":"60","FRONT_DOOR_ORIGIN_GROUPS":"[]","FRONT_DOOR_ROUTES":"[]","FRONT_DOOR_CUSTOM_DOMAINS":"[]","FRONT_DOOR_RULE_SETS":"[]","FRONT_DOOR_WAF_POLICY":"{}","KEY_VAULT_PUBLIC_NETWORK_ACCESS":"Enabled","KEY_VAULT_PURGE_PROTECTION":"true","KEY_VAULT_RBAC_AUTHORIZATION":"true","KEY_VAULT_SKU":"standard","KEY_VAULT_SKU_FAMILY":"A","KEY_VAULT_SOFT_DELETE_RETENTION_DAYS":"7","LOAD_BALANCER_BACKEND_POOLS":"[{\"name\":\"backend-pool-001\",\"addresses\":[]}]","LOAD_BALANCER_FRONTENDS":"[{\"name\":\"frontend-private-001\",\"privateIp\":\"10.40.1.10\"}]","LOAD_BALANCER_PROBES":"[{\"name\":\"probe-tcp-80\",\"protocol\":\"Tcp\",\"port\":80,\"intervalInSeconds\":15,\"numberOfProbes\":2}]","LOAD_BALANCER_RULES":"[{\"name\":\"rule-tcp-80\",\"frontendName\":\"frontend-private-001\",\"backendPoolName\":\"backend-pool-001\",\"probeName\":\"probe-tcp-80\",\"protocol\":\"Tcp\",\"frontendPort\":80,\"backendPort\":80,\"idleTimeoutInMinutes\":4,\"enableFloatingIp\":false,\"enableTcpReset\":true}]","LOAD_BALANCER_SKU":"Standard","LOAD_BALANCER_TIER":"Regional","LOG_ANALYTICS_DAILY_QUOTA_GB":"1","LOG_ANALYTICS_RETENTION_DAYS":"30","LOG_ANALYTICS_SKU":"PerGB2018","LOG_ANALYTICS_DISABLE_LOCAL_AUTH":"true","LOG_ANALYTICS_PUBLIC_NETWORK_ACCESS_INGESTION":"Enabled","LOG_ANALYTICS_PUBLIC_NETWORK_ACCESS_QUERY":"Enabled","LOG_ANALYTICS_CAPACITY_RESERVATION_GB":"0","LOG_ANALYTICS_WORKSPACE_ID":"","NAT_GATEWAY_IDLE_TIMEOUT_IN_MINUTES":"4","NAT_GATEWAY_PUBLIC_IP_ZONES":"[]","NSG_SECURITY_RULES":"[]","POSTGRESQL_ADMIN_USERNAME":"pikehexpgadmin","POSTGRESQL_BACKUP_RETENTION_DAYS":"7","POSTGRESQL_GEO_REDUNDANT_BACKUP":"Disabled","POSTGRESQL_HA_MODE":"Disabled","POSTGRESQL_PRIVATE_DNS_ZONE_NAME":"privatelink.postgres.database.azure.com","POSTGRESQL_SKU":"Standard_D2ads_v5","POSTGRESQL_STORAGE_SIZE_GB":"32","POSTGRESQL_SUBNET_ADDRESS_PREFIX":"10.40.3.0/28","POSTGRESQL_TIER":"GeneralPurpose","POSTGRESQL_VERSION":"15","RBAC_SCOPE":"resourceGroup","RBAC_READER_ROLE_DEFINITION_ID":"acdd72a7-3385-48ef-bd42-f606fba81ae7","PIM_READER_ROLE_DEFINITION_ID":"acdd72a7-3385-48ef-bd42-f606fba81ae7","REDIS_SKU":"Balanced_B0","REDIS_HIGH_AVAILABILITY":"false","REDIS_PUBLIC_NETWORK_ACCESS":"Enabled","REDIS_EVICTION_POLICY":"VolatileLRU","REDIS_CLUSTERING_POLICY":"OSSCluster","REDIS_ACCESS_PRINCIPAL_IDS":"[]","REDIS_PRIVATE_ENDPOINT_SUBNET_ID":"","REDIS_PRIVATE_DNS_ZONE_ID":"","ROUTE_TABLE_DISABLE_BGP_PROPAGATION":"false","ROUTE_TABLE_ROUTES":"[]","SERVICE_BUS_SKU":"Standard","SERVICE_BUS_PUBLIC_NETWORK_ACCESS":"Enabled","SERVICE_BUS_CAPACITY":"1","SERVICE_BUS_ZONE_REDUNDANT":"false","SERVICE_BUS_QUEUES":"[]","SERVICE_BUS_TOPICS":"[]","SERVICE_BUS_GRANTS":"[]","SERVICE_BUS_PRIVATE_ENDPOINT_SUBNET_ID":"","SERVICE_BUS_PRIVATE_DNS_ZONE_ID":"","STORAGE_ACCOUNT_SKU":"Standard_LRS","STORAGE_ACCOUNT_KIND":"StorageV2","STORAGE_ACCOUNT_ACCESS_TIER":"Hot","STORAGE_ACCOUNT_HTTPS_ONLY":"true","STORAGE_ACCOUNT_MIN_TLS_VERSION":"TLS1_2","STORAGE_ACCOUNT_PUBLIC_NETWORK_ACCESS":"Enabled","STORAGE_ACCOUNT_ALLOW_BLOB_PUBLIC_ACCESS":"false","STORAGE_ACCOUNT_ALLOW_SHARED_KEY_ACCESS":"true","STORAGE_ACCOUNT_BLOB_SERVICE_NAME":"default","STORAGE_ACCOUNT_CONTAINER_PUBLIC_ACCESS":"None","STORAGE_ACCOUNT_CONTAINER_NAMES":"[\"appdata\"]","SUBNET_ADDRESS_PREFIX":"10.40.1.0/24","SUBNET_PRIVATE_ENDPOINT_NETWORK_POLICIES":"Enabled","SUBNET_PRIVATE_LINK_SERVICE_NETWORK_POLICIES":"Enabled","SUBNET_SERVICE_ENDPOINTS":"[]","VNET_ADDRESS_PREFIXES":"[\"10.40.0.0/16\"]","VNET_DNS_SERVERS":"[]","VM_ADMIN_USERNAME":"azureadmin","VM_BOOT_DIAGNOSTICS_ENABLED":"true","VM_DISK_TYPE":"StandardSSD_LRS","VM_OS_DISK_SIZE_GB":"128","VM_PRIVATE_IP_ALLOCATION_METHOD":"Dynamic","VM_LINUX_IMAGE":"Canonical:ubuntu-24_04-lts:server:latest","VM_LINUX_SIZE":"Standard_B2ats_v2","VM_WINDOWS_IMAGE":"MicrosoftWindowsServer:WindowsServer:2022-datacenter-azure-edition:latest","VM_WINDOWS_SIZE":"Standard_B2als_v2","VM_WINDOWS_SQL_IMAGE":"MicrosoftSQLServer:SQL2022-WS2022:sqldev-gen2:latest","VM_WINDOWS_SQL_SIZE":"Standard_D2as_v5"}
+2026-12-16T10:18:44.6931084Z   azure-client-id: ***
+2026-12-16T10:18:44.6931504Z   azure-tenant-id: ***
+2026-12-16T10:18:44.6931935Z   azure-subscription-id: ***
+2026-12-16T10:18:44.6934102Z   secure-values: SQL_ADMIN_PASSWORD=***
+VM_ADMIN_PASSWORD=***
+POSTGRESQL_ADMIN_PASSWORD=***
+CONTAINER_APP_POSTGRESQL_SECRETS=***
+CONTAINER_APP_BACKEND_SECRETS=
+CONTAINER_APP_FRONTEND_SECRETS=
+CONTAINER_APP_RUNTIME_SECRETS=
+KEY_VAULT_SECRETS=***
+
+2026-12-16T10:18:44.6935488Z   scope: resourceGroup
+2026-12-16T10:18:44.6935806Z ##[endgroup]
+2026-12-16T10:18:44.7016667Z ##[start-action display=Validate parameters, What-If and deploy;id=deploy.deploy]
+2026-12-16T10:18:44.7491509Z ##[group]Run actions/github-script@v7
+2026-12-16T10:18:44.7491903Z with:
+2026-12-16T10:18:44.7582387Z   script: const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const E = process.env;
+const secrets = [];
+const hide = (v) => { if (v) { core.setSecret(v); secrets.push(v); } };
+for (const v of [E.IN_CLIENT_ID, E.IN_TENANT_ID, E.IN_SUBSCRIPTION_ID]) hide(v);
+
+const redact = (text) => {
+  let t = String(text ?? '');
+  for (const s of secrets) if (s && s.length >= 4) t = t.split(s).join('***');
+  return t.replace(/\/subscriptions\/[0-9a-fA-F-]{36}/g, '/subscriptions/***');
+};
+const summarize = (text, max = 800) => {
+  const t = redact(text).replace(/\s+/g, ' ').trim();
+  return t.length > max ? t.slice(0, max) + '...' : t;
+};
+const parseLines = (text, label, hidden) => {
+  const map = {};
+  for (const raw of String(text || '').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const i = line.indexOf('=');
+    if (i < 1) throw new Error(`Invalid line in '${label}' (expected name=...)${hidden ? '' : ': ' + line}`);
+    map[line.slice(0, i).trim()] = line.slice(i + 1).trim();
+  }
+  return map;
+};
+const az = (args) => exec.getExecOutput('az', args, { ignoreReturnCode: true, silent: true });
+
+// Resource type of an ARM resource ID, e.g. .../providers/Microsoft.Network/virtualNetworks/v/subnets/s
+// -> microsoft.network/virtualnetworks/subnets. A resource group ID -> microsoft.resources/resourcegroups.
+const typeOf = (id) => {
+  const s = String(id || '');
+  const i = s.toLowerCase().lastIndexOf('/providers/');
+  if (i < 0) return /\/resourcegroups\/[^/]+$/i.test(s) ? 'microsoft.resources/resourcegroups' : '';
+  const parts = s.slice(i + '/providers/'.length).split('/');
+  const segs = [parts[0]];
+  for (let k = 1; k < parts.length; k += 2) segs.push(parts[k]);
+  return segs.join('/').toLowerCase();
+};
+
+const vars = JSON.parse(E.IN_VARS_JSON || '{}');
+const contracts = {};
+
+// Image imports into a container registry (entry.imageImportsVariable, for example CONTAINER_REGISTRY_IMPORTS):
+// a JSON array of {"source":"<registry>/<repository>:<tag>","image":"<repository>:<tag>"}. Not set = nothing imported.
+const readImports = (entry) => {
+  const name = entry.imageImportsVariable;
+  const raw = name ? vars[name] : undefined;
+  if (raw === undefined || raw === null || String(raw).trim() === '') return { list: [], error: '' };
+  let list;
+  try { list = JSON.parse(raw); } catch (e) { return { list: [], error: `GitHub Environment variable '${name}' is not valid JSON: ${e.message}.` }; }
+  if (!Array.isArray(list)) return { list: [], error: `GitHub Environment variable '${name}' must be a JSON array of {"source":"...","image":"..."}.` };
+  const bad = list.filter(i => !i || typeof i !== 'object' || !String(i.source || '').trim() || !String(i.image || '').trim());
+  if (bad.length) return { list: [], error: `GitHub Environment variable '${name}': every item needs "source" (for example docker.io/library/postgres:16-alpine) and "image" (for example postgres:16-alpine).` };
+  return { list: list.map(i => ({ source: String(i.source).trim(), image: String(i.image).trim() })), error: '' };
+};
+// Copies each image into the registry. --force overwrites the same tag, so a re-run gives the same result.
+const importImages = async (list, registryName, rg) => {
+  for (const i of list) {
+    core.info(`Importing ${i.source} -> ${registryName}/${i.image}`);
+    const r = await az(['acr', 'import', '--name', registryName, '--resource-group', rg, '--source', i.source, '--image', i.image, '--force', '--only-show-errors']);
+    if (r.exitCode !== 0) throw new Error(`Image import ${i.source} -> ${i.image} failed: ${r.stderr || r.stdout}`);
+  }
+};
+
+// Deploys one module. Never throws; returns a result object.
+async function deployOne(entry) {
+  const template = entry.template;
+  const scope = entry.scope === 'subscription' ? 'subscription' : 'resourceGroup';
+  const rg = entry.resourceGroup || E.IN_RG;
+  const location = entry.location || E.IN_LOCATION;
+  const result = { key: entry.key || template, status: 'Failed', resourceName: '', resourceId: '', parameters: {}, error: '' };
+  let paramFile = '';
+  try {
+    // Set by the SKU selection step when no usable SKU exists for this entry.
+    if (entry.preflightError) throw new Error(entry.preflightError);
+    if (!template || !fs.existsSync(template)) throw new Error(`Module '${template}' does not exist in the repository.`);
+    if (!entry.deploymentName) throw new Error('A deployment name is required.');
+    if (scope === 'resourceGroup' && !rg) throw new Error('resource-group is required for a resource group deployment.');
+    if (scope === 'subscription' && !location) throw new Error('location is required for a subscription deployment (set target.location in input.json).');
+
+    // 1. Read the module's parameter contract.
+    if (!contracts[template]) {
+      const build = await az(['bicep', 'build', '--file', template, '--stdout']);
+      if (build.exitCode !== 0) throw new Error(`Bicep build failed for ${template}: ${build.stderr}`);
+      contracts[template] = JSON.parse(build.stdout).parameters || {};
+    }
+    const contract = contracts[template];
+
+    // 2. Resolve values: workflow values, GitHub Environment variables, secrets.
+    const resolved = {}, source = {}, mapped = new Set(), errors = [];
+    for (const [p, v] of Object.entries(entry.values || {})) {
+      mapped.add(p); resolved[p] = String(v); source[p] = 'workflow value';
+    }
+    for (const [p, name] of Object.entries(entry.variables || {})) {
+      mapped.add(p);
+      const v = vars[name];
+      if (v === undefined || v === null || String(v).trim() === '') {
+        errors.push(`GitHub Environment variable '${name}' (module parameter '${p}') is not defined in this environment.`);
+        continue;
+      }
+      resolved[p] = String(v).trim(); source[p] = `vars.${name}`;
+    }
+    // Optional variables: not defined -> parameter left out, so the module default applies.
+    // Defined as "" (for example "privateEndpointSubnetId":"" in a group) -> passed as an empty string to a
+    // string parameter, where empty is the module's own "off" value; for any other type it is left out.
+    for (const [p, name] of Object.entries(entry.optionalVariables || {})) {
+      const v = vars[name];
+      if (v === undefined || v === null) { core.info(`Optional variable '${name}' is not set; '${p}' keeps the module default.`); continue; }
+      if (String(v).trim() === '') {
+        if (String(contract?.[p]?.type || '').toLowerCase() === 'string') { mapped.add(p); resolved[p] = ''; source[p] = `vars.${name}`; }
+        else core.info(`Optional variable '${name}' is empty; '${p}' keeps the module default.`);
+        continue;
+      }
+      mapped.add(p); resolved[p] = String(v).trim(); source[p] = `vars.${name}`;
+    }
+    // One JSON variable holding several optional parameters, for example
+    // CONTAINER_REGISTRY_OPTIONS = {"adminUserEnabled":true,"allowedIpRanges":["203.0.113.0/24"]}.
+    // Each key must be a module parameter; it is then type-checked like any other value. Not set -> nothing added.
+    if (entry.optionalJsonVariable) {
+      const name = entry.optionalJsonVariable;
+      const raw = vars[name];
+      if (raw !== undefined && raw !== null && String(raw).trim() !== '') {
+        let obj = null;
+        try { obj = JSON.parse(String(raw)); } catch (err) { errors.push(`GitHub variable '${name}' must be a JSON object (${err.message}).`); }
+        if (obj !== null && (typeof obj !== 'object' || Array.isArray(obj))) errors.push(`GitHub variable '${name}' must be a JSON object such as {"adminUserEnabled":true}.`);
+        else if (obj !== null) {
+          for (const [p, v] of Object.entries(obj)) {
+            mapped.add(p);
+            resolved[p] = typeof v === 'string' ? v : JSON.stringify(v);
+            source[p] = `vars.${name}`;
+          }
+        }
+      } else {
+        core.info(`Optional variable '${name}' is not set; its parameters keep the module defaults.`);
+      }
+    }
+    const secureParams = new Set();
+    for (const [p, v] of Object.entries(entry.secureValues || {})) {
+      mapped.add(p); secureParams.add(p);
+      if (!v) { errors.push(`The secret ${entry.secretNames?.[p] ? `'${entry.secretNames[p]}' ` : ''}mapped to module parameter '${p}' is empty or not defined in this GitHub Environment.`); continue; }
+      resolved[p] = v; source[p] = 'secret';
+    }
+
+    // 3. Validate against the module contract and convert types.
+    const params = {}, report = {};
+    for (const [p, raw] of Object.entries(resolved)) {
+      const def = contract[p];
+      if (!def) { errors.push(`'${p}' (${source[p]}) is not a parameter of ${template}.`); continue; }
+      const type = String(def.type || '').toLowerCase();
+      let value;
+      try {
+        if (type === 'int') {
+          if (!/^-?\d+$/.test(raw)) throw new Error('expected a whole number');
+          value = parseInt(raw, 10);
+        } else if (type === 'bool') {
+          if (!/^(true|false)$/i.test(raw)) throw new Error('expected true or false');
+          value = raw.toLowerCase() === 'true';
+        } else if (type === 'array' || type === 'object' || type === 'secureobject') {
+          value = JSON.parse(raw);
+          if (type === 'array' && !Array.isArray(value)) throw new Error('expected a JSON array, for example ["a","b"]');
+          if (type !== 'array' && (value === null || typeof value !== 'object' || Array.isArray(value))) throw new Error('expected a JSON object');
+        } else {
+          value = raw;
+        }
+      } catch (err) {
+        errors.push(`Value for '${p}' (${source[p]}) is invalid: ${err.message}.`);
+        continue;
+      }
+      if (Array.isArray(def.allowedValues) && type !== 'array' && !def.allowedValues.includes(value)) {
+        const shown = secureParams.has(p) ? '' : ` Found '${raw}'.`;
+        errors.push(`Value for '${p}' (${source[p]}) must be one of: ${def.allowedValues.map(String).join(', ')}.${shown}`);
+        continue;
+      }
+      params[p] = { value };
+      if (!secureParams.has(p) && !String(type).startsWith('secure')) report[p] = value;
+    }
+    for (const [p, def] of Object.entries(contract)) {
+      if (!mapped.has(p) && !('defaultValue' in def)) errors.push(`Required parameter '${p}' of ${template} is not mapped in the workflow.`);
+    }
+
+    // Pike naming format: tokens are lowercase letters/digits separated by single hyphens.
+    const TOKENS = ['environmentName', 'workload', 'purpose', 'systemName'];
+    const tokenRe = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+    for (const p of TOKENS) {
+      if (p in resolved && resolved[p] !== '' && !tokenRe.test(resolved[p])) {
+        errors.push(`Naming token '${p}' (${source[p]}) must be lowercase letters/digits and single hyphens (found '${resolved[p]}').`);
+      }
+    }
+    if (/storageAccount\.bicep$/i.test(template) && 'purpose' in resolved && !/^[a-z0-9]+$/.test(resolved.purpose)) {
+      errors.push(`Storage account purpose (${source.purpose}) must be lowercase letters and digits only - no spaces, no hyphens, no uppercase (found '${resolved.purpose}').`);
+    }
+    // VM backup (modules/compute/backup.bicep): rules Bicep cannot express, checked before What-If.
+    if (/compute\/backup\.bicep$/i.test(template)) {
+      if ('scheduleTime' in resolved && !/^([01]\d|2[0-3]):(00|30)$/.test(resolved.scheduleTime)) {
+        errors.push(`Backup schedule time (${source.scheduleTime}) must be HH:mm on the hour or half hour, for example 01:00 or 22:30 (found '${resolved.scheduleTime}').`);
+      }
+      if (resolved.policyType === 'Standard' && /^\d+$/.test(resolved.instantRestoreDays || '') && parseInt(resolved.instantRestoreDays, 10) > 5) {
+        errors.push(`Instant restore days (${source.instantRestoreDays}) can be at most 5 with policy type Standard; Enhanced allows up to 30.`);
+      }
+      if (resolved.crossRegionRestore === 'Enabled' && resolved.storageRedundancy !== 'GeoRedundant') {
+        errors.push(`Cross Region Restore (${source.crossRegionRestore}) requires storage redundancy GeoRedundant (found '${resolved.storageRedundancy}').`);
+      }
+    }
+    // Key Vault secrets (KEY_VAULT_SECRETS): names checked before What-If. Only names are ever printed, never values.
+    if (/security\/keyvault\.bicep$/i.test(template) && secureParams.has('secretValues')) {
+      let kv = null;
+      try { kv = JSON.parse(resolved.secretValues); } catch { /* reported by the type check */ }
+      if (kv && typeof kv === 'object' && !Array.isArray(kv)) {
+        for (const [n, v] of Object.entries(kv)) {
+          if (!/^[0-9A-Za-z-]{1,127}$/.test(n)) errors.push(`Key Vault secret name '${n}' (KEY_VAULT_SECRETS) must be 1-127 letters, digits and hyphens.`);
+          if (typeof v !== 'string' || v === '') errors.push(`Key Vault secret '${n}' (KEY_VAULT_SECRETS) must have a non-empty text value.`);
+        }
+        core.info(`Key Vault secrets to write: ${Object.keys(kv).join(', ') || '(none)'}`);
+      }
+    }
+    const imports = readImports(entry);
+    if (imports.error) errors.push(imports.error);
+    if (errors.length) throw new Error('Parameter validation failed:\n- ' + errors.join('\n- '));
+
+    result.parameters = report;
+    core.startGroup(`Parameters (non-secret): ${template}`);
+    for (const [p, v] of Object.entries(report)) core.info(`${p} = ${typeof v === 'string' ? v : JSON.stringify(v)}   [${source[p]}]`);
+    core.endGroup();
+
+    // 4. Parameters file (deleted in finally).
+    paramFile = path.join(E.RUNNER_TEMP, `pike-params-${crypto.randomUUID()}.json`);
+    fs.writeFileSync(paramFile, JSON.stringify({
+      $schema: 'https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#',
+      contentVersion: '1.0.0.0',
+      parameters: params
+    }));
+
+    const base = scope === 'subscription' ? ['deployment', 'sub'] : ['deployment', 'group'];
+    const where = scope === 'subscription' ? ['--location', location] : ['--resource-group', rg];
+    const common = ['--name', entry.deploymentName, '--template-file', template, '--parameters', `@${paramFile}`];
+
+    // 5. What-If.
+    core.info(`What-If: ${template} -> ${scope === 'subscription' ? 'subscription' : rg}`);
+    const whatIf = await az([...base, 'what-if', ...where, ...common, '--no-pretty-print', '--output', 'json']);
+    if (whatIf.exitCode !== 0) throw new Error(`What-If failed: ${whatIf.stderr || whatIf.stdout}`);
+    const changes = (JSON.parse(whatIf.stdout || '{}').changes) || [];
+    for (const c of changes) core.info(`  ${String(c.changeType).padEnd(10)} ${redact(c.resourceId)}`);
+
+    // 6. Skip when the resource already exists (Ignore = exists but not in this template, so not ours).
+    const secretsGiven = entry.applyWhenSecretsSet && Object.keys(entry.optionalSecrets || {}).some(p => entry.secureValues?.[p]);
+    if (entry.skipIfExistsType && secretsGiven) {
+      core.info(`${entry.skipIfExistsType} may already exist; template applied anyway so the secrets from ${Object.values(entry.optionalSecrets).join(', ')} are written.`);
+    }
+    if (entry.skipIfExistsType && !secretsGiven) {
+      const wanted = entry.skipIfExistsType.toLowerCase();
+      const existing = changes.find(c => typeOf(c.resourceId) === wanted && !['Create', 'Ignore'].includes(c.changeType));
+      if (existing) {
+        const id = String(existing.resourceId);
+        core.info(`${entry.skipIfExistsType} already exists; template not re-applied (protects existing configuration).`);
+        result.status = 'Skipped';
+        result.resourceId = redact(id);
+        result.resourceName = id.split('/').pop();
+        result.error = 'Already exists; template not re-applied.';
+        await importImages(imports.list, result.resourceName, rg);
+        return result;
+      }
+    }
+
+    // 7. Deploy.
+    const deploy = await az([...base, 'create', ...where, ...common, '--output', 'json']);
+    if (deploy.exitCode !== 0) throw new Error(`Deployment failed: ${deploy.stderr || deploy.stdout}`);
+    const outputs = JSON.parse(deploy.stdout)?.properties?.outputs || {};
+    const name = outputs.deployedResourceName?.value || '';
+    const id = outputs.deployedResourceId?.value || '';
+    if (entry.expectedName && name !== entry.expectedName) {
+      throw new Error(`Module produced name '${name}' but the workflow expected '${entry.expectedName}'. Naming tokens are inconsistent.`);
+    }
+    core.info(`Deployed ${name}`);
+    await importImages(imports.list, name, rg);
+    result.status = 'Succeeded';
+    result.resourceName = name;
+    result.resourceId = redact(id);
+    result.error = '';
+    return result;
+  } catch (err) {
+    result.status = 'Failed';
+    result.error = summarize(err.message);
+    core.error(`${entry.label || template}: ${redact(err.message)}`);
+    return result;
+  } finally {
+    if (paramFile && fs.existsSync(paramFile)) fs.unlinkSync(paramFile);
+  }
+}
+
+// ---------------- Single module mode (access.yml) ----------------
+if (!String(E.IN_PLAN || '').trim()) {
+  core.setOutput('status', 'Failed');
+  let entry;
+  try {
+    const secure = parseLines(E.IN_SECURE, 'secure-values', true);
+    for (const v of Object.values(secure)) hide(v);
+    entry = {
+      template: E.IN_TEMPLATE, scope: E.IN_SCOPE, deploymentName: E.IN_NAME,
+      values: parseLines(E.IN_VALUES, 'values'), variables: parseLines(E.IN_VARIABLES, 'variables'),
+      secureValues: secure, skipIfExistsType: E.IN_SKIP_TYPE, expectedName: E.IN_EXPECTED_NAME
+    };
+  } catch (err) {
+    core.setOutput('error', summarize(err.message));
+    core.setFailed(redact(err.message));
+    return;
+  }
+  const r = await deployOne(entry);
+  core.setOutput('status', r.status);
+  core.setOutput('resource-name', r.resourceName);
+  core.setOutput('resource-id', r.resourceId);
+  core.setOutput('parameters-json', JSON.stringify(r.parameters));
+  core.setOutput('error', r.error);
+  if (r.status === 'Failed') core.setFailed(r.error);
+  return;
+}
+
+// ---------------- Plan mode (deploy.yml) ----------------
+let plan, secretPool;
+try {
+  plan = JSON.parse(E.IN_PLAN);
+  if (!Array.isArray(plan)) throw new Error('plan must be a JSON array.');
+  secretPool = parseLines(E.IN_SECURE, 'secure-values', true);
+  for (const v of Object.values(secretPool)) hide(v);
+} catch (err) {
+  core.setOutput('results-json', '[]');
+  core.setFailed(`Invalid deployment plan: ${redact(err.message)}`);
+  return;
+}
+
+const refreshLogin = async () => {
+  if (!E.IN_CLIENT_ID || !E.IN_TENANT_ID || !E.IN_SUBSCRIPTION_ID) return;
+  const token = await core.getIDToken('api://AzureADTokenExchange');
+  hide(token);
+  const login = await az(['login', '--service-principal', '--username', E.IN_CLIENT_ID, '--tenant', E.IN_TENANT_ID,
+    '--federated-token', token, '--allow-no-subscriptions', '--output', 'none']);
+  if (login.exitCode !== 0) throw new Error(`Azure OIDC login refresh failed: ${summarize(login.stderr)}`);
+  const set = await az(['account', 'set', '--subscription', E.IN_SUBSCRIPTION_ID]);
+  if (set.exitCode !== 0) throw new Error('Could not select the environment subscription after the login refresh.');
+};
+
+const results = [], byKey = {};
+const publish = () => {
+  core.setOutput('results-json', JSON.stringify(results));
+  core.setOutput('failed-keys', results.filter(r => r.status === 'Failed' || r.blocked).map(r => r.key).join(','));
+};
+publish();
+
+for (let i = 0; i < plan.length; i++) {
+  const entry = plan[i];
+  core.info(`\n========== [${i + 1}/${plan.length}] ${entry.label || entry.key} ==========`);
+  const badPrereqs = (entry.dependsOn || []).filter(d => byKey[d] && (byKey[d].status === 'Failed' || byKey[d].blocked));
+  let r;
+  if (badPrereqs.length) {
+    r = { key: entry.key, status: 'Skipped', blocked: true, resourceName: '', resourceId: '', parameters: {},
+          error: `Not deployed because prerequisite ${badPrereqs.join(', ')} did not succeed.` };
+    core.warning(`${entry.label || entry.key}: ${r.error}`);
+  } else {
+    // Ordering-only links (orderedAfter) never block: report a failed one and deploy anyway.
+    const failedOrigins = (entry.orderedAfter || []).filter(d => byKey[d] && (byKey[d].status === 'Failed' || byKey[d].blocked));
+    if (failedOrigins.length) core.warning(`${entry.label || entry.key}: deployed although ${failedOrigins.join(', ')} did not succeed; anything pointing at them stays unhealthy until they are fixed.`);
+    try { await refreshLogin(); }
+    catch (err) {
+      r = { key: entry.key, status: 'Failed', resourceName: '', resourceId: '', parameters: {}, error: summarize(err.message) };
+    }
+    if (!r) {
+      const secureValues = {}, secretNames = {};
+      for (const [p, name] of Object.entries(entry.secrets || {})) { secureValues[p] = secretPool[name] || ''; secretNames[p] = name; }
+      // Optional secrets: only passed when the GitHub secret has a value; otherwise the module default applies.
+      for (const [p, name] of Object.entries(entry.optionalSecrets || {})) { if (secretPool[name]) { secureValues[p] = secretPool[name]; secretNames[p] = name; } }
+      r = await deployOne({ ...entry, secureValues, secretNames });
+    }
+    core.info(`Result: ${r.status}${r.error ? ' - ' + r.error : ''}`);
+  }
+  results.push(r);
+  byKey[entry.key] = r;
+  publish();
+}
+
+const failed = results.filter(r => r.status === 'Failed');
+const blocked = results.filter(r => r.blocked);
+core.info(`\nPlan finished: ${results.filter(r => r.status === 'Succeeded').length} succeeded, ` +
+  `${results.filter(r => r.status === 'Skipped' && !r.blocked).length} already existed, ${failed.length} failed, ${blocked.length} blocked.`);
+if (failed.length || blocked.length) {
+  core.setFailed(`Deployment plan did not complete: failed [${failed.map(r => r.key).join(', ')}]` +
+    (blocked.length ? `, blocked by a failed prerequisite [${blocked.map(r => r.key).join(', ')}]` : '') + '.');
+}
+
+2026-12-16T10:18:44.7679651Z   github-token: ***
+2026-12-16T10:18:44.7679956Z   debug: false
+2026-12-16T10:18:44.7680283Z   user-agent: actions/github-script
+2026-12-16T10:18:44.7680667Z   result-encoding: json
+2026-12-16T10:18:44.7680963Z   retries: 0
+2026-12-16T10:18:44.7681285Z   retry-exempt-status-codes: 400,401,403,404,422
+2026-12-16T10:18:44.7681710Z env:
+2026-12-16T10:18:44.7814551Z   IN_PLAN: [{"key":"resourceGroup","label":"Resource Group","template":"modules/RG/resourcegroup.bicep","scope":"subscription","type":"Microsoft.Resources/resourceGroups","moduleName":"modules/RG/resourcegroup.bicep","deploymentName":"pike-rg-49772736253-1","values":{"environmentName":"dev","workload":"shared-infra","location":"eastus","nameSeed":"58010905-319f-4882-8170-54c6db81d322"},"variables":{"tags":"RESOURCE_TAGS"},"secrets":{},"optionalVariables":{},"optionalSecrets":{},"applyWhenSecretsSet":false,"optionalJsonVariable":"","imageImportsVariable":"","skipIfExistsType":"","expectedName":"rg-shared-infra-dev","dependsOn":[],"orderedAfter":[],"reason":"Prerequisite of logAnalyticsWorkspace (added automatically)","autoAdded":true,"githubEnvironment":"dev"},{"key":"logAnalyticsWorkspace","label":"Log Analytics Workspace","template":"modules/log-analytics/logAnalytics.bicep","scope":"resourceGroup","type":"Microsoft.OperationalInsights/workspaces","moduleName":"modules/log-analytics/logAnalytics.bicep","deploymentName":"pike-log-49772736253-1","values":{"environmentName":"dev","workload":"shared-infra","location":"eastus"},"variables":{"skuName":"LOG_ANALYTICS_SKU","retentionInDays":"LOG_ANALYTICS_RETENTION_DAYS","dailyQuotaGb":"LOG_ANALYTICS_DAILY_QUOTA_GB","disableLocalAuth":"LOG_ANALYTICS_DISABLE_LOCAL_AUTH","publicNetworkAccessForIngestion":"LOG_ANALYTICS_PUBLIC_NETWORK_ACCESS_INGESTION","publicNetworkAccessForQuery":"LOG_ANALYTICS_PUBLIC_NETWORK_ACCESS_QUERY","tags":"RESOURCE_TAGS"},"secrets":{},"optionalVariables":{"capacityReservationLevel":"LOG_ANALYTICS_CAPACITY_RESERVATION_GB"},"optionalSecrets":{},"applyWhenSecretsSet":false,"optionalJsonVariable":"","imageImportsVariable":"","skipIfExistsType":"","expectedName":"log-pike-dev","dependsOn":["resourceGroup"],"orderedAfter":[],"reason":"Requested in input.json","autoAdded":false,"githubEnvironment":"dev"},{"key":"natGateway","label":"NAT Gateway","template":"modules/networking/natGateway.bicep","scope":"resourceGroup","type":"Microsoft.Network/natGateways","moduleName":"modules/networking/natGateway.bicep","deploymentName":"pike-ng-49772736253-1","values":{"environmentName":"dev","workload":"shared-infra","location":"eastus"},"variables":{"idleTimeoutInMinutes":"NAT_GATEWAY_IDLE_TIMEOUT_IN_MINUTES","tags":"RESOURCE_TAGS"},"secrets":{},"optionalVariables":{"publicIpZones":"NAT_GATEWAY_PUBLIC_IP_ZONES","diagnosticWorkspaceId":"LOG_ANALYTICS_WORKSPACE_ID"},"optionalSecrets":{},"applyWhenSecretsSet":false,"optionalJsonVariable":"","imageImportsVariable":"","skipIfExistsType":"","expectedName":"ng-pike-dev","dependsOn":["resourceGroup"],"orderedAfter":[],"reason":"Requested in input.json","autoAdded":false,"githubEnvironment":"dev"},{"key":"virtualNetwork","label":"Virtual Network","template":"modules/networking/vnet.bicep","scope":"resourceGroup","type":"Microsoft.Network/virtualNetworks","moduleName":"modules/networking/vnet.bicep","deploymentName":"pike-vnet-49772736253-1","values":{"environmentName":"dev","workload":"shared-infra","location":"eastus"},"variables":{"addressPrefixes":"VNET_ADDRESS_PREFIXES","dnsServers":"VNET_DNS_SERVERS","tags":"RESOURCE_TAGS"},"secrets":{},"optionalVariables":{},"optionalSecrets":{},"applyWhenSecretsSet":false,"optionalJsonVariable":"","imageImportsVariable":"","skipIfExistsType":"Microsoft.Network/virtualNetworks","expectedName":"","dependsOn":["resourceGroup"],"orderedAfter":[],"reason":"Prerequisite of databricks (added automatically)","autoAdded":true,"githubEnvironment":"dev"},{"key":"keyVault","label":"Key Vault","template":"modules/security/keyvault.bicep","scope":"resourceGroup","type":"Microsoft.KeyVault/vaults","moduleName":"modules/security/keyvault.bicep","deploymentName":"pike-kv-49772736253-1","values":{"environmentName":"dev","workload":"shared-infra","location":"eastus","purpose":"app"},"variables":{"skuName":"KEY_VAULT_SKU","skuFamily":"KEY_VAULT_SKU_FAMILY","enableRbacAuthorization":"KEY_VAULT_RBAC_AUTHORIZATION","enablePurgeProtection":"KEY_VAULT_PURGE_PROTECTION","softDeleteRetentionInDays":"KEY_VAULT_SOFT_DELETE_RETENTION_DAYS","publicNetworkAccess":"KEY_VAULT_PUBLIC_NETWORK_ACCESS","tags":"RESOURCE_TAGS"},"secrets":{},"optionalVariables":{},"optionalSecrets":{"secretValues":"KEY_VAULT_SECRETS"},"applyWhenSecretsSet":true,"optionalJsonVariable":"","imageImportsVariable":"","skipIfExistsType":"","expectedName":"","dependsOn":["resourceGroup"],"orderedAfter":[],"reason":"Requested in input.json","autoAdded":false,"githubEnvironment":"dev"},{"key":"serviceBus","label":"Service Bus Namespace","template":"modules/service-bus/serviceBus.bicep","scope":"resourceGroup","type":"Microsoft.ServiceBus/namespaces","moduleName":"modules/service-bus/serviceBus.bicep","deploymentName":"pike-sbns-49772736253-1","values":{"environmentName":"dev","workload":"shared-infra","location":"eastus"},"variables":{"skuName":"SERVICE_BUS_SKU","publicNetworkAccess":"SERVICE_BUS_PUBLIC_NETWORK_ACCESS","tags":"RESOURCE_TAGS"},"secrets":{},"optionalVariables":{"capacity":"SERVICE_BUS_CAPACITY","zoneRedundant":"SERVICE_BUS_ZONE_REDUNDANT","queues":"SERVICE_BUS_QUEUES","topics":"SERVICE_BUS_TOPICS","grants":"SERVICE_BUS_GRANTS","privateEndpointSubnetId":"SERVICE_BUS_PRIVATE_ENDPOINT_SUBNET_ID","privateDnsZoneId":"SERVICE_BUS_PRIVATE_DNS_ZONE_ID","diagnosticWorkspaceId":"LOG_ANALYTICS_WORKSPACE_ID"},"optionalSecrets":{},"applyWhenSecretsSet":false,"optionalJsonVariable":"","imageImportsVariable":"","skipIfExistsType":"","expectedName":"","dependsOn":["resourceGroup"],"orderedAfter":[],"reason":"Requested in input.json","autoAdded":false,"githubEnvironment":"dev"},{"key":"dataFactory","label":"Data Factory","template":"modules/data-factory/dataFactory.bicep","scope":"resourceGroup","type":"Microsoft.DataFactory/factories","moduleName":"modules/data-factory/dataFactory.bicep","deploymentName":"pike-adf-49772736253-1","values":{"environmentName":"dev","workload":"shared-infra","location":"eastus","purpose":"app"},"variables":{"publicNetworkAccess":"DATA_FACTORY_PUBLIC_NETWORK_ACCESS","tags":"RESOURCE_TAGS"},"secrets":{},"optionalVariables":{"managedVirtualNetwork":"DATA_FACTORY_MANAGED_VIRTUAL_NETWORK","dataLakeStorageAccountName":"DATA_FACTORY_DATA_LAKE_STORAGE_ACCOUNT_NAME","privateEndpointSubnetId":"DATA_FACTORY_PRIVATE_ENDPOINT_SUBNET_ID","privateDnsZoneId":"DATA_FACTORY_PRIVATE_DNS_ZONE_ID","portalPrivateDnsZoneId":"DATA_FACTORY_PORTAL_PRIVATE_DNS_ZONE_ID","diagnosticWorkspaceId":"LOG_ANALYTICS_WORKSPACE_ID"},"optionalSecrets":{},"applyWhenSecretsSet":false,"optionalJsonVariable":"","imageImportsVariable":"","skipIfExistsType":"","expectedName":"","dependsOn":["resourceGroup"],"orderedAfter":[],"reason":"Requested in input.json","autoAdded":false,"githubEnvironment":"dev"},{"key":"databricks","label":"Databricks Workspace","template":"modules/databricks/databricks.bicep","scope":"resourceGroup","type":"Microsoft.Databricks/workspaces","moduleName":"modules/databricks/databricks.bicep","deploymentName":"pike-dbw-49772736253-1","values":{"environmentName":"dev","workload":"shared-infra","location":"eastus","purpose":"app","natGatewayName":"ng-pike-dev"},"variables":{"skuName":"DATABRICKS_SKU","publicNetworkAccess":"DATABRICKS_PUBLIC_NETWORK_ACCESS","tags":"RESOURCE_TAGS"},"secrets":{},"optionalVariables":{"noPublicIp":"DATABRICKS_NO_PUBLIC_IP","hostSubnetAddressPrefix":"DATABRICKS_HOST_SUBNET_ADDRESS_PREFIX","containerSubnetAddressPrefix":"DATABRICKS_CONTAINER_SUBNET_ADDRESS_PREFIX","diagnosticWorkspaceId":"LOG_ANALYTICS_WORKSPACE_ID"},"optionalSecrets":{},"applyWhenSecretsSet":false,"optionalJsonVariable":"","imageImportsVariable":"","skipIfExistsType":"Microsoft.Databricks/workspaces","expectedName":"dbw-pike-app-dev","dependsOn":["virtualNetwork","natGateway"],"orderedAfter":[],"reason":"Requested in input.json","autoAdded":false,"githubEnvironment":"dev"},{"key":"eventGrid","label":"Event Grid Topic","template":"modules/event-grid/eventGrid.bicep","scope":"resourceGroup","type":"Microsoft.EventGrid/topics","moduleName":"modules/event-grid/eventGrid.bicep","deploymentName":"pike-evgt-49772736253-1","values":{"environmentName":"dev","workload":"shared-infra","location":"eastus","purpose":"app"},"variables":{"publicNetworkAccess":"EVENT_GRID_PUBLIC_NETWORK_ACCESS","tags":"RESOURCE_TAGS"},"secrets":{},"optionalVariables":{"allowedIpRanges":"EVENT_GRID_ALLOWED_IP_RANGES","inputSchema":"EVENT_GRID_INPUT_SCHEMA","disableLocalAuth":"EVENT_GRID_DISABLE_LOCAL_AUTH","grants":"EVENT_GRID_GRANTS","privateEndpointSubnetId":"EVENT_GRID_PRIVATE_ENDPOINT_SUBNET_ID","privateDnsZoneId":"EVENT_GRID_PRIVATE_DNS_ZONE_ID","diagnosticWorkspaceId":"LOG_ANALYTICS_WORKSPACE_ID"},"optionalSecrets":{},"applyWhenSecretsSet":false,"optionalJsonVariable":"","imageImportsVariable":"","skipIfExistsType":"","expectedName":"","dependsOn":["resourceGroup"],"orderedAfter":[],"reason":"Requested in input.json","autoAdded":false,"githubEnvironment":"dev"},{"key":"redis","label":"Azure Managed Redis","template":"modules/redis/redis.bicep","scope":"resourceGroup","type":"Microsoft.Cache/redisEnterprise","moduleName":"modules/redis/redis.bicep","deploymentName":"pike-redis-49772736253-1","values":{"environmentName":"dev","workload":"shared-infra","location":"eastus","purpose":"app"},"variables":{"skuName":"REDIS_SKU","highAvailability":"REDIS_HIGH_AVAILABILITY","publicNetworkAccess":"REDIS_PUBLIC_NETWORK_ACCESS","tags":"RESOURCE_TAGS"},"secrets":{},"optionalVariables":{"evictionPolicy":"REDIS_EVICTION_POLICY","clusteringPolicy":"REDIS_CLUSTERING_POLICY","accessPrincipalIds":"REDIS_ACCESS_PRINCIPAL_IDS","privateEndpointSubnetId":"REDIS_PRIVATE_ENDPOINT_SUBNET_ID","privateDnsZoneId":"REDIS_PRIVATE_DNS_ZONE_ID","diagnosticWorkspaceId":"LOG_ANALYTICS_WORKSPACE_ID"},"optionalSecrets":{},"applyWhenSecretsSet":false,"optionalJsonVariable":"","imageImportsVariable":"","skipIfExistsType":"","expectedName":"","dependsOn":["resourceGroup"],"orderedAfter":[],"reason":"Requested in input.json","autoAdded":false,"githubEnvironment":"dev"},{"key":"containerRegistry","label":"Container Registry","template":"modules/container-platform/container-registry/containerRegistry.bicep","scope":"resourceGroup","type":"Microsoft.ContainerRegistry/registries","moduleName":"modules/container-platform/container-registry/containerRegistry.bicep","deploymentName":"pike-cr-49772736253-1","values":{"environmentName":"dev","workload":"shared-infra","location":"eastus","purpose":"app"},"variables":{"skuName":"CONTAINER_REGISTRY_SKU","publicNetworkAccess":"CONTAINER_REGISTRY_PUBLIC_NETWORK_ACCESS","zoneRedundancy":"CONTAINER_REGISTRY_ZONE_REDUNDANCY","tags":"RESOURCE_TAGS"},"secrets":{},"optionalVariables":{"diagnosticWorkspaceId":"LOG_ANALYTICS_WORKSPACE_ID"},"optionalSecrets":{},"applyWhenSecretsSet":false,"optionalJsonVariable":"CONTAINER_REGISTRY_OPTIONS","imageImportsVariable":"CONTAINER_REGISTRY_IMPORTS","skipIfExistsType":"","expectedName":"","dependsOn":["resourceGroup"],"orderedAfter":[],"reason":"Requested in input.json","autoAdded":false,"githubEnvironment":"dev"},{"key":"containerAppsEnvironment","label":"Container Apps Environment","template":"modules/container-platform/container-apps/containerAppsEnvironment.bicep","scope":"resourceGroup","type":"Microsoft.App/managedEnvironments","moduleName":"modules/container-platform/container-apps/containerAppsEnvironment.bicep","deploymentName":"pike-cae-49772736253-1","values":{"environmentName":"dev","workload":"shared-infra","location":"eastus","purpose":"app"},"variables":{"subnetAddressPrefix":"CONTAINER_APPS_ENVIRONMENT_SUBNET_ADDRESS_PREFIX","internal":"CONTAINER_APPS_ENVIRONMENT_INTERNAL","zoneRedundant":"CONTAINER_APPS_ENVIRONMENT_ZONE_REDUNDANT","workloadProfiles":"CONTAINER_APPS_ENVIRONMENT_WORKLOAD_PROFILES","publicNetworkAccess":"CONTAINER_APPS_ENVIRONMENT_PUBLIC_NETWORK_ACCESS","tags":"RESOURCE_TAGS"},"secrets":{},"optionalVariables":{"peerTrafficEncryptionEnabled":"CONTAINER_APPS_ENVIRONMENT_PEER_ENCRYPTION","mtlsEnabled":"CONTAINER_APPS_ENVIRONMENT_MTLS","identityType":"CONTAINER_APPS_ENVIRONMENT_IDENTITY_TYPE","privateEndpoint":"CONTAINER_APPS_ENVIRONMENT_PRIVATE_ENDPOINT","nfsStorages":"CONTAINER_APPS_ENVIRONMENT_NFS_STORAGES","diagnosticWorkspaceId":"LOG_ANALYTICS_WORKSPACE_ID"},"optionalSecrets":{},"applyWhenSecretsSet":false,"optionalJsonVariable":"","imageImportsVariable":"","skipIfExistsType":"","expectedName":"","dependsOn":["virtualNetwork"],"orderedAfter":[],"reason":"Requested in input.json","autoAdded":false,"githubEnvironment":"dev"},{"key":"containerAppPostgresql","label":"Container App - PostgreSQL","template":"modules/container-platform/container-apps/containerApp.bicep","scope":"resourceGroup","type":"Microsoft.App/containerApps","moduleName":"modules/container-platform/container-apps/containerApp.bicep (psql)","deploymentName":"pike-capsql-49772736253-1","values":{"appRole":"psql","environmentName":"dev","workload":"shared-infra","location":"eastus","purpose":"app"},"variables":{"app":"CONTAINER_APP_POSTGRESQL_CONFIG","tags":"RESOURCE_TAGS"},"secrets":{},"optionalVariables":{"diagnosticWorkspaceId":"LOG_ANALYTICS_WORKSPACE_ID"},"optionalSecrets":{"secretValues":"CONTAINER_APP_POSTGRESQL_SECRETS"},"applyWhenSecretsSet":false,"optionalJsonVariable":"","imageImportsVariable":"","skipIfExistsType":"","expectedName":"","dependsOn":["containerAppsEnvironment","keyVault","containerRegistry"],"orderedAfter":[],"reason":"Requested in input.json","autoAdded":false,"githubEnvironment":"dev"},{"key":"containerAppBackend","label":"Container App - Backend","template":"modules/container-platform/container-apps/containerApp.bicep","scope":"resourceGroup","type":"Microsoft.App/containerApps","moduleName":"modules/container-platform/container-apps/containerApp.bicep (backend)","deploymentName":"pike-cabackend-49772736253-1","values":{"appRole":"backend","environmentName":"dev","workload":"shared-infra","location":"eastus","purpose":"app"},"variables":{"app":"CONTAINER_APP_BACKEND_CONFIG","tags":"RESOURCE_TAGS"},"secrets":{},"optionalVariables":{"diagnosticWorkspaceId":"LOG_ANALYTICS_WORKSPACE_ID"},"optionalSecrets":{"secretValues":"CONTAINER_APP_BACKEND_SECRETS"},"applyWhenSecretsSet":false,"optionalJsonVariable":"","imageImportsVariable":"","skipIfExistsType":"","expectedName":"","dependsOn":["containerAppsEnvironment","keyVault","containerRegistry","containerAppPostgresql"],"orderedAfter":[],"reason":"Requested in input.json","autoAdded":false,"githubEnvironment":"dev"},{"key":"containerAppFrontend","label":"Container App - Frontend","template":"modules/container-platform/container-apps/containerApp.bicep","scope":"resourceGroup","type":"Microsoft.App/containerApps","moduleName":"modules/container-platform/container-apps/containerApp.bicep (frontend)","deploymentName":"pike-cafrontend-49772736253-1","values":{"appRole":"frontend","environmentName":"dev","workload":"shared-infra","location":"eastus","purpose":"app"},"variables":{"app":"CONTAINER_APP_FRONTEND_CONFIG","tags":"RESOURCE_TAGS"},"secrets":{},"optionalVariables":{"diagnosticWorkspaceId":"LOG_ANALYTICS_WORKSPACE_ID"},"optionalSecrets":{"secretValues":"CONTAINER_APP_FRONTEND_SECRETS"},"applyWhenSecretsSet":false,"optionalJsonVariable":"","imageImportsVariable":"","skipIfExistsType":"","expectedName":"","dependsOn":["containerAppsEnvironment","keyVault","containerRegistry"],"orderedAfter":[],"reason":"Requested in input.json","autoAdded":false,"githubEnvironment":"dev"},{"key":"containerAppRuntime","label":"Container App - Runtime","template":"modules/container-platform/container-apps/containerApp.bicep","scope":"resourceGroup","type":"Microsoft.App/containerApps","moduleName":"modules/container-platform/container-apps/containerApp.bicep (runtime)","deploymentName":"pike-caruntime-49772736253-1","values":{"appRole":"runtime","environmentName":"dev","workload":"shared-infra","location":"eastus","purpose":"app"},"variables":{"app":"CONTAINER_APP_RUNTIME_CONFIG","tags":"RESOURCE_TAGS"},"secrets":{},"optionalVariables":{"diagnosticWorkspaceId":"LOG_ANALYTICS_WORKSPACE_ID"},"optionalSecrets":{"secretValues":"CONTAINER_APP_RUNTIME_SECRETS"},"applyWhenSecretsSet":false,"optionalJsonVariable":"","imageImportsVariable":"","skipIfExistsType":"","expectedName":"","dependsOn":["containerAppsEnvironment","keyVault","containerRegistry"],"orderedAfter":[],"reason":"Requested in input.json","autoAdded":false,"githubEnvironment":"dev"}]
+2026-12-16T10:18:44.7937549Z   IN_TEMPLATE: 
+2026-12-16T10:18:44.7937899Z   IN_SCOPE: resourceGroup
+2026-12-16T10:18:44.7938241Z   IN_RG: rg-shared-infra-dev
+2026-12-16T10:18:44.7938581Z   IN_LOCATION: eastus
+2026-12-16T10:18:44.7938879Z   IN_NAME: 
+2026-12-16T10:18:44.7939125Z   IN_VARIABLES: 
+2026-12-16T10:18:44.7939402Z   IN_VALUES: 
+2026-12-16T10:18:44.7941534Z   IN_SECURE: SQL_ADMIN_PASSWORD=***
+VM_ADMIN_PASSWORD=***
+POSTGRESQL_ADMIN_PASSWORD=***
+CONTAINER_APP_POSTGRESQL_SECRETS=***
+CONTAINER_APP_BACKEND_SECRETS=
+CONTAINER_APP_FRONTEND_SECRETS=
+CONTAINER_APP_RUNTIME_SECRETS=
+KEY_VAULT_SECRETS=***
+
+2026-12-16T10:18:44.7998341Z   IN_VARS_JSON: {"APP_GATEWAY_BACKEND_HTTP_SETTINGS":"[{\"name\":\"http-settings-80\",\"port\":80,\"protocol\":\"Http\",\"requestTimeout\":30,\"cookieBasedAffinity\":\"Disabled\",\"probeName\":\"probe-http\"}]","APP_GATEWAY_BACKEND_POOLS":"[{\"name\":\"backend-pool-001\",\"backendAddresses\":[]}]","APP_GATEWAY_ENABLE_HTTP2":"true","APP_GATEWAY_FRONTEND_PORTS":"[{\"name\":\"port-http-80\",\"port\":80}]","APP_GATEWAY_HEALTH_PROBES":"[{\"name\":\"probe-http\",\"protocol\":\"Http\",\"host\":\"127.0.0.1\",\"path\":\"/health\",\"interval\":30,\"timeout\":30,\"unhealthyThreshold\":3,\"statusCodes\":[\"200-399\"]}]","APP_GATEWAY_LISTENERS":"[{\"name\":\"listener-public-http\",\"frontendIPConfigurationName\":\"frontend-public\",\"frontendPortName\":\"port-http-80\",\"protocol\":\"Http\"},{\"name\":\"listener-private-http\",\"frontendIPConfigurationName\":\"frontend-private\",\"frontendPortName\":\"port-http-80\",\"protocol\":\"Http\"}]","APP_GATEWAY_MAX_CAPACITY":"5","APP_GATEWAY_MIN_CAPACITY":"2","APP_GATEWAY_PRIVATE_FRONTEND_IP":"10.40.2.10","APP_GATEWAY_ROUTING_RULES":"[{\"name\":\"rule-public-http\",\"priority\":100,\"listenerName\":\"listener-public-http\",\"backendPoolName\":\"backend-pool-001\",\"httpSettingName\":\"http-settings-80\"},{\"name\":\"rule-private-http\",\"priority\":101,\"listenerName\":\"listener-private-http\",\"backendPoolName\":\"backend-pool-001\",\"httpSettingName\":\"http-settings-80\"}]","APP_GATEWAY_SKU":"Standard_v2","APP_GATEWAY_SUBNET_ADDRESS_PREFIX":"10.40.2.0/24","APP_INSIGHTS_APPLICATION_TYPE":"web","APP_INSIGHTS_SAMPLING_PERCENTAGE":"100","APP_INSIGHTS_DISABLE_LOCAL_AUTH":"true","APP_INSIGHTS_PUBLIC_NETWORK_ACCESS_INGESTION":"Enabled","APP_INSIGHTS_PUBLIC_NETWORK_ACCESS_QUERY":"Enabled","APP_INSIGHTS_AGENT_EXTENSION_VERSION":"~3","APP_SERVICE_ALLOWED_IP_RANGES":"[]","APP_SERVICE_ALWAYS_ON":"true","APP_SERVICE_APP_SETTINGS":"{}","APP_SERVICE_MIN_TLS_VERSION":"1.2","APP_SERVICE_PLAN_CAPACITY":"1","APP_SERVICE_PLAN_SKU":"S1","APP_SERVICE_PUBLIC_NETWORK_ACCESS":"Enabled","APP_SERVICE_ROUTE_ALL_TRAFFIC":"true","APP_SERVICE_RUNTIME":"DOTNETCORE|8.0","APP_SERVICE_SUBNET_ADDRESS_PREFIX":"10.40.4.0/24","APP_SERVICE_ZONE_REDUNDANT":"false","RESOURCE_TAGS":"{\"owner\":\"Infra\",\"cost-center\":\"CC-001\",\"data-class\":\"DC-002\",\"ManagedBy\":\"Bicep\"}","AZURE_OPENAI_PUBLIC_NETWORK_ACCESS":"Enabled","AZURE_OPENAI_SKU":"S0","AZURE_RESOURCE_GROUP_DEV":"rg-pike-modules-dev-cus-001","AZURE_SQL_ADMIN_USERNAME":"pikehexsqladmin","AZURE_SQL_CAPACITY":"5","AZURE_SQL_MAX_SIZE_GB":"2","AZURE_SQL_MIN_TLS_VERSION":"1.2","AZURE_SQL_PUBLIC_NETWORK_ACCESS":"Disabled","AZURE_SQL_SKU":"Basic","AZURE_SQL_TIER":"Basic","AZURE_SQL_VERSION":"12.0","BACKUP_STORAGE_REDUNDANCY":"LocallyRedundant","BACKUP_POLICY_TYPE":"Enhanced","BACKUP_SCHEDULE_TIME":"01:00","BACKUP_TIME_ZONE":"UTC","BACKUP_DAILY_RETENTION_DAYS":"14","BACKUP_INSTANT_RESTORE_DAYS":"2","BACKUP_WEEKLY_RETENTION_WEEKS":"0","BACKUP_WEEKLY_RETENTION_DAY":"Sunday","BACKUP_MONTHLY_RETENTION_MONTHS":"0","BACKUP_YEARLY_RETENTION_YEARS":"0","BACKUP_CROSS_REGION_RESTORE":"Disabled","BACKUP_SOFT_DELETE_STATE":"AlwaysON","BACKUP_SOFT_DELETE_RETENTION_DAYS":"14","BACKUP_IMMUTABILITY_STATE":"Disabled","BACKUP_PUBLIC_NETWORK_ACCESS":"Enabled","BACKUP_CROSS_SUBSCRIPTION_RESTORE":"Disabled","BACKUP_ALERT_ACTION_GROUP_ID":"","CONTAINER_APPS_ENVIRONMENT_SUBNET_ADDRESS_PREFIX":"10.40.8.0/27","CONTAINER_APPS_ENVIRONMENT_INTERNAL":"false","CONTAINER_APPS_ENVIRONMENT_ZONE_REDUNDANT":"false","CONTAINER_APPS_ENVIRONMENT_WORKLOAD_PROFILES":"[{\"name\":\"Consumption\",\"workloadProfileType\":\"Consumption\"}]","CONTAINER_APPS_ENVIRONMENT_PUBLIC_NETWORK_ACCESS":"Enabled","CONTAINER_APPS_ENVIRONMENT_PRIVATE_ENDPOINT":"{\"enabled\":false}","CONTAINER_APPS_ENVIRONMENT_PEER_ENCRYPTION":"true","CONTAINER_APPS_ENVIRONMENT_MTLS":"false","CONTAINER_APPS_ENVIRONMENT_IDENTITY_TYPE":"None","CONTAINER_APPS_ENVIRONMENT_NFS_STORAGES":"[]","CONTAINER_APP_BACKEND_CONFIG":"{\"workloadProfileName\":\"Consumption\",\"registry\":{\"useDeployedRegistry\":true},\"keyVault\":{\"useDeployedKeyVault\":true},\"containers\":[{\"name\":\"backend\",\"image\":\"{registry}/pike-backend:1.0.0\",\"resources\":{\"cpu\":0.5,\"memory\":\"1Gi\"},\"env\":[{\"name\":\"DATABASE_URL\",\"secretRef\":\"database-url\"},{\"name\":\"FRONTEND_URL\",\"value\":\"https://app.example.com\"}],\"probes\":[{\"type\":\"Startup\",\"httpGet\":{\"path\":\"/health\",\"port\":8000},\"initialDelaySeconds\":10,\"periodSeconds\":10,\"failureThreshold\":30},{\"type\":\"Liveness\",\"httpGet\":{\"path\":\"/health\",\"port\":8000},\"periodSeconds\":30,\"failureThreshold\":3},{\"type\":\"Readiness\",\"httpGet\":{\"path\":\"/health\",\"port\":8000},\"periodSeconds\":10,\"failureThreshold\":3}]}],\"ingress\":{\"external\":true,\"targetPort\":8000,\"transport\":\"auto\",\"allowInsecure\":false,\"corsPolicy\":{\"allowedOrigins\":[\"https://app.example.com\"],\"allowedMethods\":[\"GET\",\"POST\",\"PUT\",\"PATCH\",\"DELETE\",\"OPTIONS\"],\"allowedHeaders\":[\"*\"],\"allowCredentials\":true}},\"scale\":{\"minReplicas\":1,\"maxReplicas\":3,\"rules\":[{\"name\":\"http-scaling\",\"http\":{\"metadata\":{\"concurrentRequests\":\"50\"}}},{\"name\":\"cpu-scaling\",\"custom\":{\"type\":\"cpu\",\"metadata\":{\"type\":\"Utilization\",\"value\":\"70\"}}}]},\"secrets\":[{\"name\":\"database-url\",\"keyVaultUrl\":\"{keyVault}/secrets/database-url\",\"identity\":\"created\"}]}","CONTAINER_APP_FRONTEND_CONFIG":"{\"registry\":{\"useDeployedRegistry\":true},\"containers\":[{\"name\":\"frontend\",\"image\":\"{registry}/pike-frontend:1.0.0\",\"resources\":{\"cpu\":0.25,\"memory\":\"0.5Gi\"},\"probes\":[{\"type\":\"Liveness\",\"httpGet\":{\"path\":\"/health\",\"port\":80},\"initialDelaySeconds\":10,\"periodSeconds\":30}]}],\"ingress\":{\"external\":true,\"targetPort\":80,\"transport\":\"auto\"},\"scale\":{\"minReplicas\":1,\"maxReplicas\":3,\"rules\":[{\"name\":\"http-scaling\",\"http\":{\"metadata\":{\"concurrentRequests\":\"100\"}}}]}}","CONTAINER_APP_POSTGRESQL_CONFIG":"{\"registry\":{\"useDeployedRegistry\":true},\"containers\":[{\"name\":\"postgres\",\"image\":\"{registry}/postgres:16-alpine\",\"resources\":{\"cpu\":1,\"memory\":\"2Gi\"},\"env\":[{\"name\":\"POSTGRES_USER\",\"value\":\"pikeadmin\"},{\"name\":\"POSTGRES_DB\",\"value\":\"pikedb\"},{\"name\":\"POSTGRES_PASSWORD\",\"secretRef\":\"postgres-password\"},{\"name\":\"PGDATA\",\"value\":\"/var/lib/postgresql/data/pgdata\"}],\"probes\":[{\"type\":\"Liveness\",\"tcpSocket\":{\"port\":5432},\"periodSeconds\":30,\"failureThreshold\":3}],\"volumeMounts\":[{\"volumeName\":\"pgdata\",\"mountPath\":\"/var/lib/postgresql/data\"}]}],\"volumes\":[{\"name\":\"pgdata\",\"storageType\":\"EmptyDir\"}],\"ingress\":{\"external\":false,\"transport\":\"tcp\",\"targetPort\":5432,\"exposedPort\":5432},\"scale\":{\"minReplicas\":1,\"maxReplicas\":1}}","CONTAINER_APP_RUNTIME_CONFIG":"{\"registry\":{\"useDeployedRegistry\":true},\"keyVault\":{\"useDeployedKeyVault\":true},\"containers\":[{\"name\":\"runtime\",\"image\":\"{registry}/pike-runtime:1.0.0\",\"resources\":{\"cpu\":0.5,\"memory\":\"1Gi\"},\"env\":[{\"name\":\"PIKE_RUNTIME_KEY\",\"secretRef\":\"runtime-key\"},{\"name\":\"POLL_INTERVAL\",\"value\":\"2\"},{\"name\":\"PYTHONUNBUFFERED\",\"value\":\"1\"}]}],\"scale\":{\"minReplicas\":1,\"maxReplicas\":3,\"rules\":[{\"name\":\"cpu-scale\",\"custom\":{\"type\":\"cpu\",\"metadata\":{\"type\":\"Utilization\",\"value\":\"70\"}}}]},\"secrets\":[{\"name\":\"runtime-key\",\"keyVaultUrl\":\"{keyVault}/secrets/runtime-key\",\"identity\":\"created\"}]}","CONTAINER_REGISTRY_SKU":"Standard","CONTAINER_REGISTRY_PUBLIC_NETWORK_ACCESS":"Enabled","CONTAINER_REGISTRY_ZONE_REDUNDANCY":"false","CONTAINER_REGISTRY_IMPORTS":"[{\"source\":\"docker.io/library/postgres:16-alpine\",\"image\":\"postgres:16-alpine\"}]","CONTAINER_REGISTRY_OPTIONS":"{}","DATABRICKS_SKU":"premium","DATABRICKS_PUBLIC_NETWORK_ACCESS":"Enabled","DATABRICKS_NO_PUBLIC_IP":"true","DATABRICKS_HOST_SUBNET_ADDRESS_PREFIX":"10.40.5.0/24","DATABRICKS_CONTAINER_SUBNET_ADDRESS_PREFIX":"10.40.6.0/24","DATA_FACTORY_PUBLIC_NETWORK_ACCESS":"Enabled","DATA_FACTORY_MANAGED_VIRTUAL_NETWORK":"true","DATA_FACTORY_DATA_LAKE_STORAGE_ACCOUNT_NAME":"","DATA_FACTORY_PRIVATE_ENDPOINT_SUBNET_ID":"","DATA_FACTORY_PRIVATE_DNS_ZONE_ID":"","DATA_FACTORY_PORTAL_PRIVATE_DNS_ZONE_ID":"","EVENT_GRID_PUBLIC_NETWORK_ACCESS":"Enabled","EVENT_GRID_ALLOWED_IP_RANGES":"[]","EVENT_GRID_INPUT_SCHEMA":"EventGridSchema","EVENT_GRID_DISABLE_LOCAL_AUTH":"true","EVENT_GRID_GRANTS":"[]","EVENT_GRID_PRIVATE_ENDPOINT_SUBNET_ID":"","EVENT_GRID_PRIVATE_DNS_ZONE_ID":"","FRONT_DOOR_SKU":"Standard_AzureFrontDoor","FRONT_DOOR_RESPONSE_TIMEOUT_SECONDS":"60","FRONT_DOOR_ORIGIN_GROUPS":"[]","FRONT_DOOR_ROUTES":"[]","FRONT_DOOR_CUSTOM_DOMAINS":"[]","FRONT_DOOR_RULE_SETS":"[]","FRONT_DOOR_WAF_POLICY":"{}","KEY_VAULT_PUBLIC_NETWORK_ACCESS":"Enabled","KEY_VAULT_PURGE_PROTECTION":"true","KEY_VAULT_RBAC_AUTHORIZATION":"true","KEY_VAULT_SKU":"standard","KEY_VAULT_SKU_FAMILY":"A","KEY_VAULT_SOFT_DELETE_RETENTION_DAYS":"7","LOAD_BALANCER_BACKEND_POOLS":"[{\"name\":\"backend-pool-001\",\"addresses\":[]}]","LOAD_BALANCER_FRONTENDS":"[{\"name\":\"frontend-private-001\",\"privateIp\":\"10.40.1.10\"}]","LOAD_BALANCER_PROBES":"[{\"name\":\"probe-tcp-80\",\"protocol\":\"Tcp\",\"port\":80,\"intervalInSeconds\":15,\"numberOfProbes\":2}]","LOAD_BALANCER_RULES":"[{\"name\":\"rule-tcp-80\",\"frontendName\":\"frontend-private-001\",\"backendPoolName\":\"backend-pool-001\",\"probeName\":\"probe-tcp-80\",\"protocol\":\"Tcp\",\"frontendPort\":80,\"backendPort\":80,\"idleTimeoutInMinutes\":4,\"enableFloatingIp\":false,\"enableTcpReset\":true}]","LOAD_BALANCER_SKU":"Standard","LOAD_BALANCER_TIER":"Regional","LOG_ANALYTICS_DAILY_QUOTA_GB":"1","LOG_ANALYTICS_RETENTION_DAYS":"30","LOG_ANALYTICS_SKU":"PerGB2018","LOG_ANALYTICS_DISABLE_LOCAL_AUTH":"true","LOG_ANALYTICS_PUBLIC_NETWORK_ACCESS_INGESTION":"Enabled","LOG_ANALYTICS_PUBLIC_NETWORK_ACCESS_QUERY":"Enabled","LOG_ANALYTICS_CAPACITY_RESERVATION_GB":"0","LOG_ANALYTICS_WORKSPACE_ID":"","NAT_GATEWAY_IDLE_TIMEOUT_IN_MINUTES":"4","NAT_GATEWAY_PUBLIC_IP_ZONES":"[]","NSG_SECURITY_RULES":"[]","POSTGRESQL_ADMIN_USERNAME":"pikehexpgadmin","POSTGRESQL_BACKUP_RETENTION_DAYS":"7","POSTGRESQL_GEO_REDUNDANT_BACKUP":"Disabled","POSTGRESQL_HA_MODE":"Disabled","POSTGRESQL_PRIVATE_DNS_ZONE_NAME":"privatelink.postgres.database.azure.com","POSTGRESQL_SKU":"Standard_D2ads_v5","POSTGRESQL_STORAGE_SIZE_GB":"32","POSTGRESQL_SUBNET_ADDRESS_PREFIX":"10.40.3.0/28","POSTGRESQL_TIER":"GeneralPurpose","POSTGRESQL_VERSION":"15","RBAC_SCOPE":"resourceGroup","RBAC_READER_ROLE_DEFINITION_ID":"acdd72a7-3385-48ef-bd42-f606fba81ae7","PIM_READER_ROLE_DEFINITION_ID":"acdd72a7-3385-48ef-bd42-f606fba81ae7","REDIS_SKU":"Balanced_B0","REDIS_HIGH_AVAILABILITY":"false","REDIS_PUBLIC_NETWORK_ACCESS":"Enabled","REDIS_EVICTION_POLICY":"VolatileLRU","REDIS_CLUSTERING_POLICY":"OSSCluster","REDIS_ACCESS_PRINCIPAL_IDS":"[]","REDIS_PRIVATE_ENDPOINT_SUBNET_ID":"","REDIS_PRIVATE_DNS_ZONE_ID":"","ROUTE_TABLE_DISABLE_BGP_PROPAGATION":"false","ROUTE_TABLE_ROUTES":"[]","SERVICE_BUS_SKU":"Standard","SERVICE_BUS_PUBLIC_NETWORK_ACCESS":"Enabled","SERVICE_BUS_CAPACITY":"1","SERVICE_BUS_ZONE_REDUNDANT":"false","SERVICE_BUS_QUEUES":"[]","SERVICE_BUS_TOPICS":"[]","SERVICE_BUS_GRANTS":"[]","SERVICE_BUS_PRIVATE_ENDPOINT_SUBNET_ID":"","SERVICE_BUS_PRIVATE_DNS_ZONE_ID":"","STORAGE_ACCOUNT_SKU":"Standard_LRS","STORAGE_ACCOUNT_KIND":"StorageV2","STORAGE_ACCOUNT_ACCESS_TIER":"Hot","STORAGE_ACCOUNT_HTTPS_ONLY":"true","STORAGE_ACCOUNT_MIN_TLS_VERSION":"TLS1_2","STORAGE_ACCOUNT_PUBLIC_NETWORK_ACCESS":"Enabled","STORAGE_ACCOUNT_ALLOW_BLOB_PUBLIC_ACCESS":"false","STORAGE_ACCOUNT_ALLOW_SHARED_KEY_ACCESS":"true","STORAGE_ACCOUNT_BLOB_SERVICE_NAME":"default","STORAGE_ACCOUNT_CONTAINER_PUBLIC_ACCESS":"None","STORAGE_ACCOUNT_CONTAINER_NAMES":"[\"appdata\"]","SUBNET_ADDRESS_PREFIX":"10.40.1.0/24","SUBNET_PRIVATE_ENDPOINT_NETWORK_POLICIES":"Enabled","SUBNET_PRIVATE_LINK_SERVICE_NETWORK_POLICIES":"Enabled","SUBNET_SERVICE_ENDPOINTS":"[]","VNET_ADDRESS_PREFIXES":"[\"10.40.0.0/16\"]","VNET_DNS_SERVERS":"[]","VM_ADMIN_USERNAME":"azureadmin","VM_BOOT_DIAGNOSTICS_ENABLED":"true","VM_DISK_TYPE":"StandardSSD_LRS","VM_OS_DISK_SIZE_GB":"128","VM_PRIVATE_IP_ALLOCATION_METHOD":"Dynamic","VM_LINUX_IMAGE":"Canonical:ubuntu-24_04-lts:server:latest","VM_LINUX_SIZE":"Standard_B2ats_v2","VM_WINDOWS_IMAGE":"MicrosoftWindowsServer:WindowsServer:2022-datacenter-azure-edition:latest","VM_WINDOWS_SIZE":"Standard_B2als_v2","VM_WINDOWS_SQL_IMAGE":"MicrosoftSQLServer:SQL2022-WS2022:sqldev-gen2:latest","VM_WINDOWS_SQL_SIZE":"Standard_D2as_v5"}
+2026-12-16T10:18:44.8058890Z   IN_SKIP_TYPE: 
+2026-12-16T10:18:44.8059225Z   IN_EXPECTED_NAME: 
+2026-12-16T10:18:44.8059672Z   IN_CLIENT_ID: ***
+2026-12-16T10:18:44.8060040Z   IN_TENANT_ID: ***
+2026-12-16T10:18:44.8060940Z   IN_SUBSCRIPTION_ID: ***
+2026-12-16T10:18:44.8061268Z ##[endgroup]
+2026-12-16T10:18:45.2092740Z 
+2026-12-16T10:18:45.2137620Z ========== [1/16] Resource Group ==========
+2026-12-16T10:18:53.2267199Z ##[group]Parameters (non-secret): modules/RG/resourcegroup.bicep
+2026-12-16T10:18:53.3547727Z environmentName = dev   [workflow value]
+2026-12-16T10:18:53.3755204Z workload = shared-infra   [workflow value]
+2026-12-16T10:18:53.3853199Z location = eastus   [workflow value]
+2026-12-16T10:18:53.4134866Z nameSeed = 58010905-319f-4882-8170-54c6db81d322   [workflow value]
+2026-12-16T10:18:53.4380035Z tags = {"owner":"Infra","cost-center":"CC-001","data-class":"DC-002","ManagedBy":"Bicep"}   [vars.RESOURCE_TAGS]
+2026-12-16T10:18:53.4533821Z ##[endgroup]
+2026-12-16T10:18:53.4590165Z What-If: modules/RG/resourcegroup.bicep -> subscription
+2026-12-16T10:19:14.9791794Z   Create     /subscriptions/***/resourceGroups/rg-shared-infra-dev
+2026-12-16T10:19:51.7604016Z Deployed rg-shared-infra-dev
+2026-12-16T10:19:51.7605650Z Result: Succeeded
+2026-12-16T10:19:51.7671612Z 
+2026-12-16T10:19:51.7673200Z ========== [2/16] Log Analytics Workspace ==========
+2026-12-16T10:19:59.2200528Z ##[group]Parameters (non-secret): modules/log-analytics/logAnalytics.bicep
+2026-12-16T10:19:59.2354900Z environmentName = dev   [workflow value]
+2026-12-16T10:19:59.2369269Z workload = shared-infra   [workflow value]
+2026-12-16T10:19:59.2371715Z location = eastus   [workflow value]
+2026-12-16T10:19:59.2372909Z skuName = PerGB2018   [vars.LOG_ANALYTICS_SKU]
+2026-12-16T10:19:59.2401272Z retentionInDays = 30   [vars.LOG_ANALYTICS_RETENTION_DAYS]
+2026-12-16T10:19:59.2431371Z dailyQuotaGb = 1   [vars.LOG_ANALYTICS_DAILY_QUOTA_GB]
+2026-12-16T10:19:59.2710236Z disableLocalAuth = true   [vars.LOG_ANALYTICS_DISABLE_LOCAL_AUTH]
+2026-12-16T10:19:59.2789066Z publicNetworkAccessForIngestion = Enabled   [vars.LOG_ANALYTICS_PUBLIC_NETWORK_ACCESS_INGESTION]
+2026-12-16T10:19:59.3874705Z publicNetworkAccessForQuery = Enabled   [vars.LOG_ANALYTICS_PUBLIC_NETWORK_ACCESS_QUERY]
+2026-12-16T10:19:59.4289106Z tags = {"owner":"Infra","cost-center":"CC-001","data-class":"DC-002","ManagedBy":"Bicep"}   [vars.RESOURCE_TAGS]
+2026-12-16T10:19:59.4804896Z capacityReservationLevel = 0   [vars.LOG_ANALYTICS_CAPACITY_RESERVATION_GB]
+2026-12-16T10:19:59.5299934Z ##[endgroup]
+2026-12-16T10:19:59.5580839Z What-If: modules/log-analytics/logAnalytics.bicep -> rg-shared-infra-dev
+2026-12-16T10:20:21.4370754Z   Create     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.OperationalInsights/workspaces/log-pike-dev
+2026-12-16T10:20:21.4524141Z   Create     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.OperationalInsights/workspaces/log-pike-dev/providers/Microsoft.Insights/diagnosticSettings/diag-log-pike-dev
+2026-12-16T10:20:58.1805660Z Deployed log-pike-dev
+2026-12-16T10:20:58.1807829Z Result: Succeeded
+2026-12-16T10:20:58.1808527Z 
+2026-12-16T10:20:58.1808937Z ========== [3/16] NAT Gateway ==========
+2026-12-16T10:21:05.8021060Z ##[group]Parameters (non-secret): modules/networking/natGateway.bicep
+2026-12-16T10:21:05.8219166Z environmentName = dev   [workflow value]
+2026-12-16T10:21:05.9407073Z workload = shared-infra   [workflow value]
+2026-12-16T10:21:05.9879713Z location = eastus   [workflow value]
+2026-12-16T10:21:06.1594907Z idleTimeoutInMinutes = 4   [vars.NAT_GATEWAY_IDLE_TIMEOUT_IN_MINUTES]
+2026-12-16T10:21:06.2533549Z tags = {"owner":"Infra","cost-center":"CC-001","data-class":"DC-002","ManagedBy":"Bicep"}   [vars.RESOURCE_TAGS]
+2026-12-16T10:21:06.3267618Z publicIpZones = []   [vars.NAT_GATEWAY_PUBLIC_IP_ZONES]
+2026-12-16T10:21:06.3348015Z diagnosticWorkspaceId =    [vars.LOG_ANALYTICS_WORKSPACE_ID]
+2026-12-16T10:21:06.3514772Z ##[endgroup]
+2026-12-16T10:21:06.3562899Z What-If: modules/networking/natGateway.bicep -> rg-shared-infra-dev
+2026-12-16T10:21:28.3946465Z   Create     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/natGateways/ng-pike-dev
+2026-12-16T10:21:28.4160576Z   Create     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/publicIPAddresses/pip-ng-pike-dev
+2026-12-16T10:21:28.4163083Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.OperationalInsights/workspaces/log-pike-dev
+2026-12-16T10:22:05.3559717Z Deployed ng-pike-dev
+2026-12-16T10:22:05.3562983Z Result: Succeeded
+2026-12-16T10:22:05.3591665Z 
+2026-12-16T10:22:05.3597623Z ========== [4/16] Virtual Network ==========
+2026-12-16T10:22:14.1944355Z ##[group]Parameters (non-secret): modules/networking/vnet.bicep
+2026-12-16T10:22:14.2689953Z environmentName = dev   [workflow value]
+2026-12-16T10:22:14.2829839Z workload = shared-infra   [workflow value]
+2026-12-16T10:22:14.3121984Z location = eastus   [workflow value]
+2026-12-16T10:22:14.5145122Z addressPrefixes = ["10.40.0.0/16"]   [vars.VNET_ADDRESS_PREFIXES]
+2026-12-16T10:22:14.7669667Z dnsServers = []   [vars.VNET_DNS_SERVERS]
+2026-12-16T10:22:14.8000948Z tags = {"owner":"Infra","cost-center":"CC-001","data-class":"DC-002","ManagedBy":"Bicep"}   [vars.RESOURCE_TAGS]
+2026-12-16T10:22:14.8220474Z ##[endgroup]
+2026-12-16T10:22:14.8270587Z What-If: modules/networking/vnet.bicep -> rg-shared-infra-dev
+2026-12-16T10:22:37.1720962Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/natGateways/ng-pike-dev
+2026-12-16T10:22:37.1902472Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/publicIPAddresses/pip-ng-pike-dev
+2026-12-16T10:22:37.1917401Z   Create     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/virtualNetworks/vnet-pike-dev
+2026-12-16T10:22:37.1944797Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.OperationalInsights/workspaces/log-pike-dev
+2026-12-16T10:23:14.3428532Z Deployed vnet-pike-dev
+2026-12-16T10:23:14.3445884Z Result: Succeeded
+2026-12-16T10:23:14.3447605Z 
+2026-12-16T10:23:14.3448088Z ========== [5/16] Key Vault ==========
+2026-12-16T10:23:21.8256748Z Key Vault secrets to write: runtime-key, database-url
+2026-12-16T10:23:21.8857055Z ##[group]Parameters (non-secret): modules/security/keyvault.bicep
+2026-12-16T10:23:21.9735828Z environmentName = dev   [workflow value]
+2026-12-16T10:23:22.0282805Z workload = shared-infra   [workflow value]
+2026-12-16T10:23:22.0600646Z location = eastus   [workflow value]
+2026-12-16T10:23:22.0828534Z purpose = app   [workflow value]
+2026-12-16T10:23:22.0890388Z skuName = standard   [vars.KEY_VAULT_SKU]
+2026-12-16T10:23:22.0934646Z skuFamily = A   [vars.KEY_VAULT_SKU_FAMILY]
+2026-12-16T10:23:22.1237068Z enableRbacAuthorization = true   [vars.KEY_VAULT_RBAC_AUTHORIZATION]
+2026-12-16T10:23:22.1280491Z enablePurgeProtection = true   [vars.KEY_VAULT_PURGE_PROTECTION]
+2026-12-16T10:23:22.1319074Z softDeleteRetentionInDays = 7   [vars.KEY_VAULT_SOFT_DELETE_RETENTION_DAYS]
+2026-12-16T10:23:22.1351075Z publicNetworkAccess = Enabled   [vars.KEY_VAULT_PUBLIC_NETWORK_ACCESS]
+2026-12-16T10:23:22.1369270Z tags = {"owner":"Infra","cost-center":"CC-001","data-class":"DC-002","ManagedBy":"Bicep"}   [vars.RESOURCE_TAGS]
+2026-12-16T10:23:22.1593629Z ##[endgroup]
+2026-12-16T10:23:22.1610592Z What-If: modules/security/keyvault.bicep -> rg-shared-infra-dev
+2026-12-16T10:23:43.8993069Z   Create     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.KeyVault/vaults/kvpikeappdevakeykh
+2026-12-16T10:23:43.9176488Z   Create     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.KeyVault/vaults/kvpikeappdevakeykh/secrets/database-url
+2026-12-16T10:23:43.9281882Z   Create     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.KeyVault/vaults/kvpikeappdevakeykh/secrets/runtime-key
+2026-12-16T10:23:44.0012919Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/natGateways/ng-pike-dev
+2026-12-16T10:23:44.0296141Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/publicIPAddresses/pip-ng-pike-dev
+2026-12-16T10:23:44.0373244Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/virtualNetworks/vnet-pike-dev
+2026-12-16T10:23:44.0498751Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.OperationalInsights/workspaces/log-pike-dev
+2026-12-16T10:24:20.8482399Z Deployed kvpikeappdevakeykh
+2026-12-16T10:24:20.8484159Z Result: Succeeded
+2026-12-16T10:24:20.8484555Z 
+2026-12-16T10:24:20.8485071Z ========== [6/16] Service Bus Namespace ==========
+2026-12-16T10:24:29.0180930Z ##[group]Parameters (non-secret): modules/service-bus/serviceBus.bicep
+2026-12-16T10:24:29.1031042Z environmentName = dev   [workflow value]
+2026-12-16T10:24:29.1104271Z workload = shared-infra   [workflow value]
+2026-12-16T10:24:29.1164538Z location = eastus   [workflow value]
+2026-12-16T10:24:29.1442656Z skuName = Standard   [vars.SERVICE_BUS_SKU]
+2026-12-16T10:24:29.1517372Z publicNetworkAccess = Enabled   [vars.SERVICE_BUS_PUBLIC_NETWORK_ACCESS]
+2026-12-16T10:24:29.1521851Z tags = {"owner":"Infra","cost-center":"CC-001","data-class":"DC-002","ManagedBy":"Bicep"}   [vars.RESOURCE_TAGS]
+2026-12-16T10:24:29.1554203Z capacity = 1   [vars.SERVICE_BUS_CAPACITY]
+2026-12-16T10:24:29.1816526Z zoneRedundant = false   [vars.SERVICE_BUS_ZONE_REDUNDANT]
+2026-12-16T10:24:29.1884857Z queues = []   [vars.SERVICE_BUS_QUEUES]
+2026-12-16T10:24:29.2005295Z topics = []   [vars.SERVICE_BUS_TOPICS]
+2026-12-16T10:24:29.2042726Z grants = []   [vars.SERVICE_BUS_GRANTS]
+2026-12-16T10:24:29.2503415Z privateEndpointSubnetId =    [vars.SERVICE_BUS_PRIVATE_ENDPOINT_SUBNET_ID]
+2026-12-16T10:24:29.2538966Z privateDnsZoneId =    [vars.SERVICE_BUS_PRIVATE_DNS_ZONE_ID]
+2026-12-16T10:24:29.2818466Z diagnosticWorkspaceId =    [vars.LOG_ANALYTICS_WORKSPACE_ID]
+2026-12-16T10:24:29.5399809Z ##[endgroup]
+2026-12-16T10:24:29.5552964Z What-If: modules/service-bus/serviceBus.bicep -> rg-shared-infra-dev
+2026-12-16T10:24:51.5496345Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.KeyVault/vaults/kvpikeappdevakeykh
+2026-12-16T10:24:51.5708531Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/natGateways/ng-pike-dev
+2026-12-16T10:24:51.5760622Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/publicIPAddresses/pip-ng-pike-dev
+2026-12-16T10:24:51.5763231Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/virtualNetworks/vnet-pike-dev
+2026-12-16T10:24:51.5792430Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.OperationalInsights/workspaces/log-pike-dev
+2026-12-16T10:24:51.6077398Z   Create     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.ServiceBus/namespaces/sbns-pike-dev-ezoixc
+2026-12-16T10:25:30.1196892Z Deployed sbns-pike-dev-ezoixc
+2026-12-16T10:25:30.1210132Z Result: Succeeded
+2026-12-16T10:25:30.1211531Z 
+2026-12-16T10:25:30.1229669Z ========== [7/16] Data Factory ==========
+2026-12-16T10:25:40.8798820Z ##[group]Parameters (non-secret): modules/data-factory/dataFactory.bicep
+2026-12-16T10:25:40.9359249Z environmentName = dev   [workflow value]
+2026-12-16T10:25:41.0507599Z workload = shared-infra   [workflow value]
+2026-12-16T10:25:41.0603449Z location = eastus   [workflow value]
+2026-12-16T10:25:41.0645651Z purpose = app   [workflow value]
+2026-12-16T10:25:41.0682178Z publicNetworkAccess = Enabled   [vars.DATA_FACTORY_PUBLIC_NETWORK_ACCESS]
+2026-12-16T10:25:41.0892983Z tags = {"owner":"Infra","cost-center":"CC-001","data-class":"DC-002","ManagedBy":"Bicep"}   [vars.RESOURCE_TAGS]
+2026-12-16T10:25:41.0951218Z managedVirtualNetwork = true   [vars.DATA_FACTORY_MANAGED_VIRTUAL_NETWORK]
+2026-12-16T10:25:41.0969644Z dataLakeStorageAccountName =    [vars.DATA_FACTORY_DATA_LAKE_STORAGE_ACCOUNT_NAME]
+2026-12-16T10:25:41.1019591Z privateEndpointSubnetId =    [vars.DATA_FACTORY_PRIVATE_ENDPOINT_SUBNET_ID]
+2026-12-16T10:25:41.1041435Z privateDnsZoneId =    [vars.DATA_FACTORY_PRIVATE_DNS_ZONE_ID]
+2026-12-16T10:25:41.1066337Z portalPrivateDnsZoneId =    [vars.DATA_FACTORY_PORTAL_PRIVATE_DNS_ZONE_ID]
+2026-12-16T10:25:41.1067746Z diagnosticWorkspaceId =    [vars.LOG_ANALYTICS_WORKSPACE_ID]
+2026-12-16T10:25:41.1076986Z ##[endgroup]
+2026-12-16T10:25:41.1101818Z What-If: modules/data-factory/dataFactory.bicep -> rg-shared-infra-dev
+2026-12-16T10:26:05.1465250Z   Create     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.DataFactory/factories/adf-pike-app-dev-ysmrvd
+2026-12-16T10:26:05.1522773Z   Create     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.DataFactory/factories/adf-pike-app-dev-ysmrvd/integrationRuntimes/AutoResolveIntegrationRuntime
+2026-12-16T10:26:05.1840601Z   Create     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.DataFactory/factories/adf-pike-app-dev-ysmrvd/managedVirtualNetworks/default
+2026-12-16T10:26:05.1915626Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.KeyVault/vaults/kvpikeappdevakeykh
+2026-12-16T10:26:05.2015306Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/natGateways/ng-pike-dev
+2026-12-16T10:26:05.2017677Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/publicIPAddresses/pip-ng-pike-dev
+2026-12-16T10:26:05.2197711Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/virtualNetworks/vnet-pike-dev
+2026-12-16T10:26:05.2259475Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.OperationalInsights/workspaces/log-pike-dev
+2026-12-16T10:26:05.2283291Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.ServiceBus/namespaces/sbns-pike-dev-ezoixc
+2026-12-16T10:26:45.1733243Z Deployed adf-pike-app-dev-ysmrvd
+2026-12-16T10:26:45.1991042Z Result: Succeeded
+2026-12-16T10:26:45.1991774Z 
+2026-12-16T10:26:45.1992103Z ========== [8/16] Databricks Workspace ==========
+2026-12-16T10:26:52.6351772Z ##[group]Parameters (non-secret): modules/databricks/databricks.bicep
+2026-12-16T10:26:52.6456045Z environmentName = dev   [workflow value]
+2026-12-16T10:26:52.6505431Z workload = shared-infra   [workflow value]
+2026-12-16T10:26:52.6538607Z location = eastus   [workflow value]
+2026-12-16T10:26:52.6821011Z purpose = app   [workflow value]
+2026-12-16T10:26:52.6900481Z natGatewayName = ng-pike-dev   [workflow value]
+2026-12-16T10:26:52.7048453Z skuName = premium   [vars.DATABRICKS_SKU]
+2026-12-16T10:26:52.7096644Z publicNetworkAccess = Enabled   [vars.DATABRICKS_PUBLIC_NETWORK_ACCESS]
+2026-12-16T10:26:52.7124603Z tags = {"owner":"Infra","cost-center":"CC-001","data-class":"DC-002","ManagedBy":"Bicep"}   [vars.RESOURCE_TAGS]
+2026-12-16T10:26:52.7404064Z noPublicIp = true   [vars.DATABRICKS_NO_PUBLIC_IP]
+2026-12-16T10:26:52.8178955Z hostSubnetAddressPrefix = 10.40.5.0/24   [vars.DATABRICKS_HOST_SUBNET_ADDRESS_PREFIX]
+2026-12-16T10:26:52.8287923Z containerSubnetAddressPrefix = 10.40.6.0/24   [vars.DATABRICKS_CONTAINER_SUBNET_ADDRESS_PREFIX]
+2026-12-16T10:26:52.9325052Z diagnosticWorkspaceId =    [vars.LOG_ANALYTICS_WORKSPACE_ID]
+2026-12-16T10:26:52.9376155Z ##[endgroup]
+2026-12-16T10:26:52.9428233Z What-If: modules/databricks/databricks.bicep -> rg-shared-infra-dev
+2026-12-16T10:27:14.3051282Z   Create     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Databricks/workspaces/dbw-pike-app-dev
+2026-12-16T10:27:14.3266134Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.DataFactory/factories/adf-pike-app-dev-ysmrvd
+2026-12-16T10:27:14.3316948Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.KeyVault/vaults/kvpikeappdevakeykh
+2026-12-16T10:27:14.3352340Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/natGateways/ng-pike-dev
+2026-12-16T10:27:14.3647917Z   Create     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/networkSecurityGroups/nsg-pike-app-dbw-dev
+2026-12-16T10:27:14.3724826Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/publicIPAddresses/pip-ng-pike-dev
+2026-12-16T10:27:14.3766340Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/virtualNetworks/vnet-pike-dev
+2026-12-16T10:27:14.3878236Z   Create     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/virtualNetworks/vnet-pike-dev/subnets/snet-app-dbw-container
+2026-12-16T10:27:14.3932242Z   Create     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/virtualNetworks/vnet-pike-dev/subnets/snet-app-dbw-host
+2026-12-16T10:27:14.3963682Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.OperationalInsights/workspaces/log-pike-dev
+2026-12-16T10:27:14.4257998Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.ServiceBus/namespaces/sbns-pike-dev-ezoixc
+2026-12-16T10:32:24.7263090Z Deployed dbw-pike-app-dev
+2026-12-16T10:32:24.7268259Z Result: Succeeded
+2026-12-16T10:32:24.7270962Z 
+2026-12-16T10:32:24.7281861Z ========== [9/16] Event Grid Topic ==========
+2026-12-16T10:32:33.8023446Z ##[group]Parameters (non-secret): modules/event-grid/eventGrid.bicep
+2026-12-16T10:32:33.8188535Z environmentName = dev   [workflow value]
+2026-12-16T10:32:33.8567830Z workload = shared-infra   [workflow value]
+2026-12-16T10:32:33.9485898Z location = eastus   [workflow value]
+2026-12-16T10:32:34.1162682Z purpose = app   [workflow value]
+2026-12-16T10:32:34.1954622Z publicNetworkAccess = Enabled   [vars.EVENT_GRID_PUBLIC_NETWORK_ACCESS]
+2026-12-16T10:32:34.4365165Z tags = {"owner":"Infra","cost-center":"CC-001","data-class":"DC-002","ManagedBy":"Bicep"}   [vars.RESOURCE_TAGS]
+2026-12-16T10:32:34.4766182Z allowedIpRanges = []   [vars.EVENT_GRID_ALLOWED_IP_RANGES]
+2026-12-16T10:32:34.4885203Z inputSchema = EventGridSchema   [vars.EVENT_GRID_INPUT_SCHEMA]
+2026-12-16T10:32:34.4920972Z disableLocalAuth = true   [vars.EVENT_GRID_DISABLE_LOCAL_AUTH]
+2026-12-16T10:32:34.5167917Z grants = []   [vars.EVENT_GRID_GRANTS]
+2026-12-16T10:32:34.5217629Z privateEndpointSubnetId =    [vars.EVENT_GRID_PRIVATE_ENDPOINT_SUBNET_ID]
+2026-12-16T10:32:34.5270690Z privateDnsZoneId =    [vars.EVENT_GRID_PRIVATE_DNS_ZONE_ID]
+2026-12-16T10:32:34.5360111Z diagnosticWorkspaceId =    [vars.LOG_ANALYTICS_WORKSPACE_ID]
+2026-12-16T10:32:34.5681802Z ##[endgroup]
+2026-12-16T10:32:34.6201935Z What-If: modules/event-grid/eventGrid.bicep -> rg-shared-infra-dev
+2026-12-16T10:32:58.6724374Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Databricks/workspaces/dbw-pike-app-dev
+2026-12-16T10:32:58.6882201Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.DataFactory/factories/adf-pike-app-dev-ysmrvd
+2026-12-16T10:32:58.6931163Z   Create     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.EventGrid/topics/evgt-pike-app-dev-ai5y46
+2026-12-16T10:32:58.6964314Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.KeyVault/vaults/kvpikeappdevakeykh
+2026-12-16T10:32:58.6967460Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/natGateways/ng-pike-dev
+2026-12-16T10:32:58.6974457Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/networkSecurityGroups/nsg-pike-app-dbw-dev
+2026-12-16T10:32:58.7260665Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/publicIPAddresses/pip-ng-pike-dev
+2026-12-16T10:32:58.7337028Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/virtualNetworks/vnet-pike-dev
+2026-12-16T10:32:58.7488351Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.OperationalInsights/workspaces/log-pike-dev
+2026-12-16T10:32:58.7541914Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.ServiceBus/namespaces/sbns-pike-dev-ezoixc
+2026-12-16T10:33:37.4297062Z Deployed evgt-pike-app-dev-ai5y46
+2026-12-16T10:33:37.4309837Z Result: Succeeded
+2026-12-16T10:33:37.4313124Z 
+2026-12-16T10:33:37.4640647Z ========== [10/16] Azure Managed Redis ==========
+2026-12-16T10:33:46.6959712Z ##[group]Parameters (non-secret): modules/redis/redis.bicep
+2026-12-16T10:33:46.7317549Z environmentName = dev   [workflow value]
+2026-12-16T10:33:46.7659546Z workload = shared-infra   [workflow value]
+2026-12-16T10:33:46.8601928Z location = eastus   [workflow value]
+2026-12-16T10:33:46.8651755Z purpose = app   [workflow value]
+2026-12-16T10:33:46.8947138Z skuName = Balanced_B0   [vars.REDIS_SKU]
+2026-12-16T10:33:46.9023495Z highAvailability = false   [vars.REDIS_HIGH_AVAILABILITY]
+2026-12-16T10:33:46.9167446Z publicNetworkAccess = Enabled   [vars.REDIS_PUBLIC_NETWORK_ACCESS]
+2026-12-16T10:33:46.9222035Z tags = {"owner":"Infra","cost-center":"CC-001","data-class":"DC-002","ManagedBy":"Bicep"}   [vars.RESOURCE_TAGS]
+2026-12-16T10:33:46.9522661Z evictionPolicy = VolatileLRU   [vars.REDIS_EVICTION_POLICY]
+2026-12-16T10:33:46.9655319Z clusteringPolicy = OSSCluster   [vars.REDIS_CLUSTERING_POLICY]
+2026-12-16T10:33:46.9858053Z accessPrincipalIds = []   [vars.REDIS_ACCESS_PRINCIPAL_IDS]
+2026-12-16T10:33:46.9869544Z privateEndpointSubnetId =    [vars.REDIS_PRIVATE_ENDPOINT_SUBNET_ID]
+2026-12-16T10:33:46.9871583Z privateDnsZoneId =    [vars.REDIS_PRIVATE_DNS_ZONE_ID]
+2026-12-16T10:33:46.9872843Z diagnosticWorkspaceId =    [vars.LOG_ANALYTICS_WORKSPACE_ID]
+2026-12-16T10:33:46.9874427Z ##[endgroup]
+2026-12-16T10:33:46.9875312Z What-If: modules/redis/redis.bicep -> rg-shared-infra-dev
+2026-12-16T10:34:08.8822172Z   Create     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Cache/redisEnterprise/redis-pike-app-dev-jd5jki
+2026-12-16T10:34:08.9038647Z   Create     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Cache/redisEnterprise/redis-pike-app-dev-jd5jki/databases/default
+2026-12-16T10:34:08.9085574Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Databricks/workspaces/dbw-pike-app-dev
+2026-12-16T10:34:08.9119426Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.DataFactory/factories/adf-pike-app-dev-ysmrvd
+2026-12-16T10:34:08.9406810Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.EventGrid/topics/evgt-pike-app-dev-ai5y46
+2026-12-16T10:34:08.9481777Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.KeyVault/vaults/kvpikeappdevakeykh
+2026-12-16T10:34:08.9629093Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/natGateways/ng-pike-dev
+2026-12-16T10:34:08.9680303Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/networkSecurityGroups/nsg-pike-app-dbw-dev
+2026-12-16T10:34:08.9709668Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/publicIPAddresses/pip-ng-pike-dev
+2026-12-16T10:34:09.0004419Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/virtualNetworks/vnet-pike-dev
+2026-12-16T10:34:09.1838349Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.OperationalInsights/workspaces/log-pike-dev
+2026-12-16T10:34:09.1903571Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.ServiceBus/namespaces/sbns-pike-dev-ezoixc
+2026-12-16T10:41:49.0913934Z Deployed redis-pike-app-dev-jd5jki
+2026-12-16T10:41:49.0916345Z Result: Succeeded
+2026-12-16T10:41:49.0917013Z 
+2026-12-16T10:41:49.0917500Z ========== [11/16] Container Registry ==========
+2026-12-16T10:41:57.8602069Z ##[group]Parameters (non-secret): modules/container-platform/container-registry/containerRegistry.bicep
+2026-12-16T10:41:57.9153557Z environmentName = dev   [workflow value]
+2026-12-16T10:41:57.9281753Z workload = shared-infra   [workflow value]
+2026-12-16T10:41:57.9586392Z location = eastus   [workflow value]
+2026-12-16T10:41:58.0048839Z purpose = app   [workflow value]
+2026-12-16T10:41:58.0204914Z skuName = Standard   [vars.CONTAINER_REGISTRY_SKU]
+2026-12-16T10:41:58.0678411Z publicNetworkAccess = Enabled   [vars.CONTAINER_REGISTRY_PUBLIC_NETWORK_ACCESS]
+2026-12-16T10:41:58.1464550Z zoneRedundancy = false   [vars.CONTAINER_REGISTRY_ZONE_REDUNDANCY]
+2026-12-16T10:41:58.1511829Z tags = {"owner":"Infra","cost-center":"CC-001","data-class":"DC-002","ManagedBy":"Bicep"}   [vars.RESOURCE_TAGS]
+2026-12-16T10:41:58.1544537Z diagnosticWorkspaceId =    [vars.LOG_ANALYTICS_WORKSPACE_ID]
+2026-12-16T10:41:58.1766453Z ##[endgroup]
+2026-12-16T10:41:58.1847605Z What-If: modules/container-platform/container-registry/containerRegistry.bicep -> rg-shared-infra-dev
+2026-12-16T10:42:21.2246547Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Cache/redisEnterprise/redis-pike-app-dev-jd5jki
+2026-12-16T10:42:21.2462792Z   Create     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.ContainerRegistry/registries/crpikeappdev43cj7q
+2026-12-16T10:42:21.2465384Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Databricks/workspaces/dbw-pike-app-dev
+2026-12-16T10:42:21.2468091Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.DataFactory/factories/adf-pike-app-dev-ysmrvd
+2026-12-16T10:42:21.2512639Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.EventGrid/topics/evgt-pike-app-dev-ai5y46
+2026-12-16T10:42:21.2545108Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.KeyVault/vaults/kvpikeappdevakeykh
+2026-12-16T10:42:21.2831341Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/natGateways/ng-pike-dev
+2026-12-16T10:42:21.2908441Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/networkSecurityGroups/nsg-pike-app-dbw-dev
+2026-12-16T10:42:21.3054598Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/publicIPAddresses/pip-ng-pike-dev
+2026-12-16T10:42:21.3103298Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/virtualNetworks/vnet-pike-dev
+2026-12-16T10:42:21.3132605Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.OperationalInsights/workspaces/log-pike-dev
+2026-12-16T10:42:21.3418133Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.ServiceBus/namespaces/sbns-pike-dev-ezoixc
+2026-12-16T10:42:59.6032505Z Deployed crpikeappdev43cj7q
+2026-12-16T10:42:59.6237657Z Importing docker.io/library/postgres:16-alpine -> crpikeappdev43cj7q/postgres:16-alpine
+2026-12-16T10:43:13.3733731Z Result: Succeeded
+2026-12-16T10:43:13.3735831Z 
+2026-12-16T10:43:13.3736709Z ========== [12/16] Container Apps Environment ==========
+2026-12-16T10:43:23.4831684Z ##[group]Parameters (non-secret): modules/container-platform/container-apps/containerAppsEnvironment.bicep
+2026-12-16T10:43:23.6312821Z environmentName = dev   [workflow value]
+2026-12-16T10:43:23.6565308Z workload = shared-infra   [workflow value]
+2026-12-16T10:43:23.6638615Z location = eastus   [workflow value]
+2026-12-16T10:43:23.6674421Z purpose = app   [workflow value]
+2026-12-16T10:43:23.6943282Z subnetAddressPrefix = 10.40.8.0/27   [vars.CONTAINER_APPS_ENVIRONMENT_SUBNET_ADDRESS_PREFIX]
+2026-12-16T10:43:23.7273651Z internal = false   [vars.CONTAINER_APPS_ENVIRONMENT_INTERNAL]
+2026-12-16T10:43:23.7285091Z zoneRedundant = false   [vars.CONTAINER_APPS_ENVIRONMENT_ZONE_REDUNDANT]
+2026-12-16T10:43:23.7350725Z workloadProfiles = [{"name":"Consumption","workloadProfileType":"Consumption"}]   [vars.CONTAINER_APPS_ENVIRONMENT_WORKLOAD_PROFILES]
+2026-12-16T10:43:23.7493424Z publicNetworkAccess = Enabled   [vars.CONTAINER_APPS_ENVIRONMENT_PUBLIC_NETWORK_ACCESS]
+2026-12-16T10:43:23.7562045Z tags = {"owner":"Infra","cost-center":"CC-001","data-class":"DC-002","ManagedBy":"Bicep"}   [vars.RESOURCE_TAGS]
+2026-12-16T10:43:23.7616336Z peerTrafficEncryptionEnabled = true   [vars.CONTAINER_APPS_ENVIRONMENT_PEER_ENCRYPTION]
+2026-12-16T10:43:23.7631566Z mtlsEnabled = false   [vars.CONTAINER_APPS_ENVIRONMENT_MTLS]
+2026-12-16T10:43:23.7895406Z identityType = None   [vars.CONTAINER_APPS_ENVIRONMENT_IDENTITY_TYPE]
+2026-12-16T10:43:23.8018828Z privateEndpoint = {"enabled":false}   [vars.CONTAINER_APPS_ENVIRONMENT_PRIVATE_ENDPOINT]
+2026-12-16T10:43:23.8330895Z nfsStorages = []   [vars.CONTAINER_APPS_ENVIRONMENT_NFS_STORAGES]
+2026-12-16T10:43:23.8358509Z diagnosticWorkspaceId =    [vars.LOG_ANALYTICS_WORKSPACE_ID]
+2026-12-16T10:43:23.8399760Z ##[endgroup]
+2026-12-16T10:43:23.8447873Z What-If: modules/container-platform/container-apps/containerAppsEnvironment.bicep -> rg-shared-infra-dev
+2026-12-16T10:43:45.6354368Z   Create     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.App/managedEnvironments/cae-pike-dev
+2026-12-16T10:43:45.6403873Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Cache/redisEnterprise/redis-pike-app-dev-jd5jki
+2026-12-16T10:43:45.6438351Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.ContainerRegistry/registries/crpikeappdev43cj7q
+2026-12-16T10:43:45.6440730Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Databricks/workspaces/dbw-pike-app-dev
+2026-12-16T10:43:45.6444027Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.DataFactory/factories/adf-pike-app-dev-ysmrvd
+2026-12-16T10:43:45.6446355Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.EventGrid/topics/evgt-pike-app-dev-ai5y46
+2026-12-16T10:43:45.6448635Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.KeyVault/vaults/kvpikeappdevakeykh
+2026-12-16T10:43:45.6450756Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/natGateways/ng-pike-dev
+2026-12-16T10:43:45.6453135Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/networkSecurityGroups/nsg-pike-app-dbw-dev
+2026-12-16T10:43:45.6455529Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/publicIPAddresses/pip-ng-pike-dev
+2026-12-16T10:43:45.6457878Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/virtualNetworks/vnet-pike-dev
+2026-12-16T10:43:45.6460277Z   Create     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/virtualNetworks/vnet-pike-dev/subnets/snet-app-cae
+2026-12-16T10:43:45.6462959Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.OperationalInsights/workspaces/log-pike-dev
+2026-12-16T10:43:45.6465289Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.ServiceBus/namespaces/sbns-pike-dev-ezoixc
+2026-12-16T10:46:56.0571982Z Deployed cae-pike-dev
+2026-12-16T10:46:56.0574347Z Result: Succeeded
+2026-12-16T10:46:56.0575101Z 
+2026-12-16T10:46:56.0575665Z ========== [13/16] Container App - PostgreSQL ==========
+2026-12-16T10:47:03.5447074Z ##[group]Parameters (non-secret): modules/container-platform/container-apps/containerApp.bicep
+2026-12-16T10:47:03.5493838Z appRole = psql   [workflow value]
+2026-12-16T10:47:03.5539175Z environmentName = dev   [workflow value]
+2026-12-16T10:47:03.5569653Z workload = shared-infra   [workflow value]
+2026-12-16T10:47:03.5847543Z location = eastus   [workflow value]
+2026-12-16T10:47:03.6916234Z purpose = app   [workflow value]
+2026-12-16T10:47:03.7498530Z app = {"registry":{"useDeployedRegistry":true},"containers":[{"name":"postgres","image":"{registry}/postgres:16-alpine","resources":{"cpu":1,"memory":"2Gi"},"env":[{"name":"POSTGRES_USER","value":"pikeadmin"},{"name":"POSTGRES_DB","value":"pikedb"},{"name":"POSTGRES_PASSWORD","secretRef":"postgres-password"},{"name":"PGDATA","value":"/var/lib/postgresql/data/pgdata"}],"probes":[{"type":"Liveness","tcpSocket":{"port":5432},"periodSeconds":30,"failureThreshold":3}],"volumeMounts":[{"volumeName":"pgdata","mountPath":"/var/lib/postgresql/data"}]}],"volumes":[{"name":"pgdata","storageType":"EmptyDir"}],"ingress":{"external":false,"transport":"tcp","targetPort":5432,"exposedPort":5432},"scale":{"minReplicas":1,"maxReplicas":1}}   [vars.CONTAINER_APP_POSTGRESQL_CONFIG]
+2026-12-16T10:47:03.7960747Z tags = {"owner":"Infra","cost-center":"CC-001","data-class":"DC-002","ManagedBy":"Bicep"}   [vars.RESOURCE_TAGS]
+2026-12-16T10:47:03.8660083Z diagnosticWorkspaceId =    [vars.LOG_ANALYTICS_WORKSPACE_ID]
+2026-12-16T10:47:03.8735520Z ##[endgroup]
+2026-12-16T10:47:03.8768208Z What-If: modules/container-platform/container-apps/containerApp.bicep -> rg-shared-infra-dev
+2026-12-16T10:47:25.1611879Z   Create     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.App/containerApps/ca-shared-infra-psql-dev
+2026-12-16T10:47:25.1773896Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.App/managedEnvironments/cae-pike-dev
+2026-12-16T10:47:25.1817783Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Cache/redisEnterprise/redis-pike-app-dev-jd5jki
+2026-12-16T10:47:25.1823205Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.ContainerRegistry/registries/crpikeappdev43cj7q
+2026-12-16T10:47:25.1844447Z   Create     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.ContainerRegistry/registries/crpikeappdev43cj7q/providers/Microsoft.Authorization/roleAssignments/f6062c31-e439-5bb2-aa0b-030852e07089
+2026-12-16T10:47:25.1881119Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Databricks/workspaces/dbw-pike-app-dev
+2026-12-16T10:47:25.2166398Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.DataFactory/factories/adf-pike-app-dev-ysmrvd
+2026-12-16T10:47:25.2241149Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.EventGrid/topics/evgt-pike-app-dev-ai5y46
+2026-12-16T10:47:26.3148900Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.KeyVault/vaults/kvpikeappdevakeykh
+2026-12-16T10:47:26.3151619Z   Create     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-shared-infra-psql-dev
+2026-12-16T10:47:26.3154194Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/natGateways/ng-pike-dev
+2026-12-16T10:47:26.3156693Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/networkSecurityGroups/nsg-pike-app-dbw-dev
+2026-12-16T10:47:26.3159300Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/publicIPAddresses/pip-ng-pike-dev
+2026-12-16T10:47:26.3163722Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/virtualNetworks/vnet-pike-dev
+2026-12-16T10:47:26.3166185Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.OperationalInsights/workspaces/log-pike-dev
+2026-12-16T10:47:26.3169401Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.ServiceBus/namespaces/sbns-pike-dev-ezoixc
+2026-12-16T10:48:02.5276811Z Deployed ca-shared-infra-psql-dev
+2026-12-16T10:48:02.5277739Z Result: Succeeded
+2026-12-16T10:48:02.5281548Z 
+2026-12-16T10:48:02.5282772Z ========== [14/16] Container App - Backend ==========
+2026-12-16T10:48:06.3656569Z ##[group]Parameters (non-secret): modules/container-platform/container-apps/containerApp.bicep
+2026-12-16T10:48:06.3710347Z appRole = backend   [workflow value]
+2026-12-16T10:48:06.3748145Z environmentName = dev   [workflow value]
+2026-12-16T10:48:06.3776672Z workload = shared-infra   [workflow value]
+2026-12-16T10:48:06.4046966Z location = eastus   [workflow value]
+2026-12-16T10:48:06.4057496Z purpose = app   [workflow value]
+2026-12-16T10:48:06.4132459Z app = {"workloadProfileName":"Consumption","registry":{"useDeployedRegistry":true},"keyVault":{"useDeployedKeyVault":true},"containers":[{"name":"backend","image":"{registry}/pike-backend:1.0.0","resources":{"cpu":0.5,"memory":"1Gi"},"env":[{"name":"DATABASE_URL","secretRef":"database-url"},{"name":"FRONTEND_URL","value":"https://app.example.com"}],"probes":[{"type":"Startup","httpGet":{"path":"/health","port":8000},"initialDelaySeconds":10,"periodSeconds":10,"failureThreshold":30},{"type":"Liveness","httpGet":{"path":"/health","port":8000},"periodSeconds":30,"failureThreshold":3},{"type":"Readiness","httpGet":{"path":"/health","port":8000},"periodSeconds":10,"failureThreshold":3}]}],"ingress":{"external":true,"targetPort":8000,"transport":"auto","allowInsecure":false,"corsPolicy":{"allowedOrigins":["https://app.example.com"],"allowedMethods":["GET","POST","PUT","PATCH","DELETE","OPTIONS"],"allowedHeaders":["*"],"allowCredentials":true}},"scale":{"minReplicas":1,"maxReplicas":3,"rules":[{"name":"http-scaling","http":{"metadata":{"concurrentRequests":"50"}}},{"name":"cpu-scaling","custom":{"type":"cpu","metadata":{"type":"Utilization","value":"70"}}}]},"secrets":[{"name":"database-url","keyVaultUrl":"{keyVault}/secrets/database-url","identity":"created"}]}   [vars.CONTAINER_APP_BACKEND_CONFIG]
+2026-12-16T10:48:06.4288339Z tags = {"owner":"Infra","cost-center":"CC-001","data-class":"DC-002","ManagedBy":"Bicep"}   [vars.RESOURCE_TAGS]
+2026-12-16T10:48:06.4337361Z diagnosticWorkspaceId =    [vars.LOG_ANALYTICS_WORKSPACE_ID]
+2026-12-16T10:48:06.4366218Z ##[endgroup]
+2026-12-16T10:48:06.4648065Z What-If: modules/container-platform/container-apps/containerApp.bicep -> rg-shared-infra-dev
+2026-12-16T10:48:27.7019855Z   Create     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.App/containerApps/ca-shared-infra-backend-dev
+2026-12-16T10:48:27.7247158Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.App/containerApps/ca-shared-infra-psql-dev
+2026-12-16T10:48:27.7266779Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.App/managedEnvironments/cae-pike-dev
+2026-12-16T10:48:27.7275769Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Cache/redisEnterprise/redis-pike-app-dev-jd5jki
+2026-12-16T10:48:27.7295392Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.ContainerRegistry/registries/crpikeappdev43cj7q
+2026-12-16T10:48:27.7330597Z   Create     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.ContainerRegistry/registries/crpikeappdev43cj7q/providers/Microsoft.Authorization/roleAssignments/f880fd2b-4f17-5836-824f-dcd2842fc861
+2026-12-16T10:48:27.7618888Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Databricks/workspaces/dbw-pike-app-dev
+2026-12-16T10:48:27.7694085Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.DataFactory/factories/adf-pike-app-dev-ysmrvd
+2026-12-16T10:48:27.7840543Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.EventGrid/topics/evgt-pike-app-dev-ai5y46
+2026-12-16T10:48:27.7890410Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.KeyVault/vaults/kvpikeappdevakeykh
+2026-12-16T10:48:27.7901515Z   Create     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.KeyVault/vaults/kvpikeappdevakeykh/providers/Microsoft.Authorization/roleAssignments/9ec2ed12-ee20-5b99-bb18-26cd9e4fe087
+2026-12-16T10:48:27.7925468Z   Create     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-shared-infra-backend-dev
+2026-12-16T10:48:27.8215030Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-shared-infra-psql-dev
+2026-12-16T10:48:27.9487679Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/natGateways/ng-pike-dev
+2026-12-16T10:48:27.9540838Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/networkSecurityGroups/nsg-pike-app-dbw-dev
+2026-12-16T10:48:27.9569523Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/publicIPAddresses/pip-ng-pike-dev
+2026-12-16T10:48:27.9800602Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/virtualNetworks/vnet-pike-dev
+2026-12-16T10:48:28.0068764Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.OperationalInsights/workspaces/log-pike-dev
+2026-12-16T10:48:28.0084628Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.ServiceBus/namespaces/sbns-pike-dev-ezoixc
+2026-12-16T10:49:04.3700078Z ##[error]Container App - Backend: Deployment failed: WARNING: A new Bicep release is available: v0.50.24. Upgrade now by running "az bicep upgrade".
+ERROR: {"status":"Failed","error":{"code":"DeploymentFailed","target":"/subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Resources/deployments/pike-cabackend-49772736253-1","message":"At least one resource deployment operation failed. Please list deployment operations for details. Please see https://aka.ms/arm-deployment-operations for usage details. Correlation ID: d1ef2106-4100-40fe-aed9-8656d6b8703a","details":[{"code":"ResourceDeploymentFailure","target":"/subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.App/containerApps/ca-shared-infra-backend-dev","message":"The resource write operation failed to complete successfully, because it reached terminal provisioning state 'Failed'.","details":[{"code":"ContainerAppOperationError","message":"Failed to provision revision for container app 'ca-shared-infra-backend-dev'. Error details: The following field(s) are either invalid or missing. Field 'template.containers.backend.image' is invalid with details: 'Invalid value: \"crpikeappdev43cj7q.azurecr.io/pike-backend:1.0.0\": GET https:: MANIFEST_UNKNOWN: manifest tagged by \"1.0.0\" is not found; map[Tag:1.0.0]';.."}]}]}}
+
+2026-12-16T10:49:04.3721445Z Result: Failed - Deployment failed: WARNING: A new Bicep release is available: v0.50.24. Upgrade now by running "az bicep upgrade". ERROR: {"status":"Failed","error":{"code":"DeploymentFailed","target":"/subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Resources/deployments/pike-cabackend-49772736253-1","message":"At least one resource deployment operation failed. Please list deployment operations for details. Please see https://aka.ms/arm-deployment-operations for usage details. Correlation ID: d1ef2106-4100-40fe-aed9-8656d6b8703a","details":[{"code":"ResourceDeploymentFailure","target":"/subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.App/containerApps/ca-shared-infra-backend-dev","message":"The resource write operation failed to complete successfully, bec...
+2026-12-16T10:49:04.3734937Z 
+2026-12-16T10:49:04.3738225Z ========== [15/16] Container App - Frontend ==========
+2026-12-16T10:49:08.4156523Z ##[group]Parameters (non-secret): modules/container-platform/container-apps/containerApp.bicep
+2026-12-16T10:49:08.4255407Z appRole = frontend   [workflow value]
+2026-12-16T10:49:08.4292369Z environmentName = dev   [workflow value]
+2026-12-16T10:49:08.4321718Z workload = shared-infra   [workflow value]
+2026-12-16T10:49:08.4551475Z location = eastus   [workflow value]
+2026-12-16T10:49:08.4598111Z purpose = app   [workflow value]
+2026-12-16T10:49:08.4610240Z app = {"registry":{"useDeployedRegistry":true},"containers":[{"name":"frontend","image":"{registry}/pike-frontend:1.0.0","resources":{"cpu":0.25,"memory":"0.5Gi"},"probes":[{"type":"Liveness","httpGet":{"path":"/health","port":80},"initialDelaySeconds":10,"periodSeconds":30}]}],"ingress":{"external":true,"targetPort":80,"transport":"auto"},"scale":{"minReplicas":1,"maxReplicas":3,"rules":[{"name":"http-scaling","http":{"metadata":{"concurrentRequests":"100"}}}]}}   [vars.CONTAINER_APP_FRONTEND_CONFIG]
+2026-12-16T10:49:08.4679223Z tags = {"owner":"Infra","cost-center":"CC-001","data-class":"DC-002","ManagedBy":"Bicep"}   [vars.RESOURCE_TAGS]
+2026-12-16T10:49:08.4823295Z diagnosticWorkspaceId =    [vars.LOG_ANALYTICS_WORKSPACE_ID]
+2026-12-16T10:49:08.4874251Z ##[endgroup]
+2026-12-16T10:49:08.4902391Z What-If: modules/container-platform/container-apps/containerApp.bicep -> rg-shared-infra-dev
+2026-12-16T10:49:30.1906597Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.App/containerApps/ca-shared-infra-backend-dev
+2026-12-16T10:49:30.2045332Z   Create     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.App/containerApps/ca-shared-infra-frontend-dev
+2026-12-16T10:49:30.2091363Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.App/containerApps/ca-shared-infra-psql-dev
+2026-12-16T10:49:30.2124530Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.App/managedEnvironments/cae-pike-dev
+2026-12-16T10:49:30.2413757Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Cache/redisEnterprise/redis-pike-app-dev-jd5jki
+2026-12-16T10:49:30.2489210Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.ContainerRegistry/registries/crpikeappdev43cj7q
+2026-12-16T10:49:30.2637325Z   Create     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.ContainerRegistry/registries/crpikeappdev43cj7q/providers/Microsoft.Authorization/roleAssignments/3cdf5c0b-1c6d-5cd8-aff6-e90116249ce4
+2026-12-16T10:49:30.2689005Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Databricks/workspaces/dbw-pike-app-dev
+2026-12-16T10:49:30.2718519Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.DataFactory/factories/adf-pike-app-dev-ysmrvd
+2026-12-16T10:49:30.2823002Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.EventGrid/topics/evgt-pike-app-dev-ai5y46
+2026-12-16T10:49:30.3004840Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.KeyVault/vaults/kvpikeappdevakeykh
+2026-12-16T10:49:30.4197637Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-shared-infra-backend-dev
+2026-12-16T10:49:30.4385416Z   Create     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-shared-infra-frontend-dev
+2026-12-16T10:49:30.4540807Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-shared-infra-psql-dev
+2026-12-16T10:49:30.4697162Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/natGateways/ng-pike-dev
+2026-12-16T10:49:30.4916119Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/networkSecurityGroups/nsg-pike-app-dbw-dev
+2026-12-16T10:49:30.4932477Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/publicIPAddresses/pip-ng-pike-dev
+2026-12-16T10:49:30.4969439Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/virtualNetworks/vnet-pike-dev
+2026-12-16T10:49:30.5003431Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.OperationalInsights/workspaces/log-pike-dev
+2026-12-16T10:49:30.5290548Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.ServiceBus/namespaces/sbns-pike-dev-ezoixc
+2026-12-16T10:50:07.1027614Z ##[error]Container App - Frontend: Deployment failed: WARNING: A new Bicep release is available: v0.50.24. Upgrade now by running "az bicep upgrade".
+ERROR: {"status":"Failed","error":{"code":"DeploymentFailed","target":"/subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Resources/deployments/pike-cafrontend-49772736253-1","message":"At least one resource deployment operation failed. Please list deployment operations for details. Please see https://aka.ms/arm-deployment-operations for usage details. Correlation ID: 7edde054-153b-477d-b582-5dbbad87b687","details":[{"code":"ResourceDeploymentFailure","target":"/subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.App/containerApps/ca-shared-infra-frontend-dev","message":"The resource write operation failed to complete successfully, because it reached terminal provisioning state 'Failed'.","details":[{"code":"ContainerAppOperationError","message":"Failed to provision revision for container app 'ca-shared-infra-frontend-dev'. Error details: The following field(s) are either invalid or missing. Field 'template.containers.frontend.image' is invalid with details: 'Invalid value: \"crpikeappdev43cj7q.azurecr.io/pike-frontend:1.0.0\": GET https:: MANIFEST_UNKNOWN: manifest tagged by \"1.0.0\" is not found; map[Tag:1.0.0]';.."}]}]}}
+
+2026-12-16T10:50:07.1053249Z Result: Failed - Deployment failed: WARNING: A new Bicep release is available: v0.50.24. Upgrade now by running "az bicep upgrade". ERROR: {"status":"Failed","error":{"code":"DeploymentFailed","target":"/subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Resources/deployments/pike-cafrontend-49772736253-1","message":"At least one resource deployment operation failed. Please list deployment operations for details. Please see https://aka.ms/arm-deployment-operations for usage details. Correlation ID: 7edde054-153b-477d-b582-5dbbad87b687","details":[{"code":"ResourceDeploymentFailure","target":"/subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.App/containerApps/ca-shared-infra-frontend-dev","message":"The resource write operation failed to complete successfully, b...
+2026-12-16T10:50:07.1063908Z 
+2026-12-16T10:50:07.1078757Z ========== [16/16] Container App - Runtime ==========
+2026-12-16T10:50:11.3507088Z ##[group]Parameters (non-secret): modules/container-platform/container-apps/containerApp.bicep
+2026-12-16T10:50:11.3540349Z appRole = runtime   [workflow value]
+2026-12-16T10:50:11.3632290Z environmentName = dev   [workflow value]
+2026-12-16T10:50:11.3954638Z workload = shared-infra   [workflow value]
+2026-12-16T10:50:11.4061739Z location = eastus   [workflow value]
+2026-12-16T10:50:11.4185392Z purpose = app   [workflow value]
+2026-12-16T10:50:11.4366612Z app = {"registry":{"useDeployedRegistry":true},"keyVault":{"useDeployedKeyVault":true},"containers":[{"name":"runtime","image":"{registry}/pike-runtime:1.0.0","resources":{"cpu":0.5,"memory":"1Gi"},"env":[{"name":"PIKE_RUNTIME_KEY","secretRef":"runtime-key"},{"name":"POLL_INTERVAL","value":"2"},{"name":"PYTHONUNBUFFERED","value":"1"}]}],"scale":{"minReplicas":1,"maxReplicas":3,"rules":[{"name":"cpu-scale","custom":{"type":"cpu","metadata":{"type":"Utilization","value":"70"}}}]},"secrets":[{"name":"runtime-key","keyVaultUrl":"{keyVault}/secrets/runtime-key","identity":"created"}]}   [vars.CONTAINER_APP_RUNTIME_CONFIG]
+2026-12-16T10:50:11.4540247Z tags = {"owner":"Infra","cost-center":"CC-001","data-class":"DC-002","ManagedBy":"Bicep"}   [vars.RESOURCE_TAGS]
+2026-12-16T10:50:11.5550337Z diagnosticWorkspaceId =    [vars.LOG_ANALYTICS_WORKSPACE_ID]
+2026-12-16T10:50:11.6034382Z ##[endgroup]
+2026-12-16T10:50:11.6818559Z What-If: modules/container-platform/container-apps/containerApp.bicep -> rg-shared-infra-dev
+2026-12-16T10:50:32.5215399Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.App/containerApps/ca-shared-infra-backend-dev
+2026-12-16T10:50:32.5381767Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.App/containerApps/ca-shared-infra-frontend-dev
+2026-12-16T10:50:32.5425518Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.App/containerApps/ca-shared-infra-psql-dev
+2026-12-16T10:50:32.5460234Z   Create     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.App/containerApps/ca-shared-infra-runtime-dev
+2026-12-16T10:50:32.5787567Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.App/managedEnvironments/cae-pike-dev
+2026-12-16T10:50:32.5866957Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Cache/redisEnterprise/redis-pike-app-dev-jd5jki
+2026-12-16T10:50:32.6022340Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.ContainerRegistry/registries/crpikeappdev43cj7q
+2026-12-16T10:50:32.6078956Z   Create     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.ContainerRegistry/registries/crpikeappdev43cj7q/providers/Microsoft.Authorization/roleAssignments/fbc9c0e5-89b9-5395-ba6a-b0bbfc1d9ca6
+2026-12-16T10:50:32.6111510Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Databricks/workspaces/dbw-pike-app-dev
+2026-12-16T10:50:32.6216040Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.DataFactory/factories/adf-pike-app-dev-ysmrvd
+2026-12-16T10:50:32.6222459Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.EventGrid/topics/evgt-pike-app-dev-ai5y46
+2026-12-16T10:50:32.6225779Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.KeyVault/vaults/kvpikeappdevakeykh
+2026-12-16T10:50:32.6229622Z   Create     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.KeyVault/vaults/kvpikeappdevakeykh/providers/Microsoft.Authorization/roleAssignments/318bf242-32c8-5678-88f3-9e6f1f2eaa1f
+2026-12-16T10:50:32.6235202Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-shared-infra-backend-dev
+2026-12-16T10:50:32.6238742Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-shared-infra-frontend-dev
+2026-12-16T10:50:32.6242215Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-shared-infra-psql-dev
+2026-12-16T10:50:32.6245619Z   Create     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-shared-infra-runtime-dev
+2026-12-16T10:50:32.6248658Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/natGateways/ng-pike-dev
+2026-12-16T10:50:32.6251515Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/networkSecurityGroups/nsg-pike-app-dbw-dev
+2026-12-16T10:50:32.6254468Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/publicIPAddresses/pip-ng-pike-dev
+2026-12-16T10:50:32.6257983Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/virtualNetworks/vnet-pike-dev
+2026-12-16T10:50:32.6402795Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.OperationalInsights/workspaces/log-pike-dev
+2026-12-16T10:50:32.6418284Z   Ignore     /subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.ServiceBus/namespaces/sbns-pike-dev-ezoixc
+2026-12-16T10:51:09.5880080Z ##[error]Container App - Runtime: Deployment failed: WARNING: A new Bicep release is available: v0.50.24. Upgrade now by running "az bicep upgrade".
+ERROR: {"status":"Failed","error":{"code":"DeploymentFailed","target":"/subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Resources/deployments/pike-caruntime-49772736253-1","message":"At least one resource deployment operation failed. Please list deployment operations for details. Please see https://aka.ms/arm-deployment-operations for usage details. Correlation ID: 49b00c1a-240f-40cf-a4ed-8217544f0629","details":[{"code":"ResourceDeploymentFailure","target":"/subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.App/containerApps/ca-shared-infra-runtime-dev","message":"The resource write operation failed to complete successfully, because it reached terminal provisioning state 'Failed'.","details":[{"code":"ContainerAppOperationError","message":"Failed to provision revision for container app 'ca-shared-infra-runtime-dev'. Error details: The following field(s) are either invalid or missing. Field 'template.containers.runtime.image' is invalid with details: 'Invalid value: \"crpikeappdev43cj7q.azurecr.io/pike-runtime:1.0.0\": GET https:: MANIFEST_UNKNOWN: manifest tagged by \"1.0.0\" is not found; map[Tag:1.0.0]';.."}]}]}}
+
+2026-12-16T10:51:09.5900906Z Result: Failed - Deployment failed: WARNING: A new Bicep release is available: v0.50.24. Upgrade now by running "az bicep upgrade". ERROR: {"status":"Failed","error":{"code":"DeploymentFailed","target":"/subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Resources/deployments/pike-caruntime-49772736253-1","message":"At least one resource deployment operation failed. Please list deployment operations for details. Please see https://aka.ms/arm-deployment-operations for usage details. Correlation ID: 49b00c1a-240f-40cf-a4ed-8217544f0629","details":[{"code":"ResourceDeploymentFailure","target":"/subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.App/containerApps/ca-shared-infra-runtime-dev","message":"The resource write operation failed to complete successfully, bec...
+2026-12-16T10:51:09.6074171Z 
+2026-12-16T10:51:09.6251006Z Plan finished: 13 succeeded, 0 already existed, 3 failed, 0 blocked.
+2026-12-16T10:51:09.6276018Z ##[error]Deployment plan did not complete: failed [containerAppBackend, containerAppFrontend, containerAppRuntime].
+2026-12-16T10:51:09.6373393Z ##[end-action id=deploy.deploy;outcome=failure;conclusion=failure;duration_ms=1944904]

@@ -1,0 +1,576 @@
+﻿2026-12-16T10:17:36.0709762Z ##[group]Run actions/github-script@v7
+2026-12-16T10:17:36.0710532Z with:
+2026-12-16T10:17:36.1273572Z   script: const fs = require('fs');
+const ENVIRONMENTS = ['dev', 'qa', 'uat', 'prod'];
+const TARGETS = ['resourceGroup', 'networkSecurityGroup', 'routeTable', 'virtualNetwork', 'subnet',
+  'applicationGatewaySubnet', 'loadBalancer', 'applicationGateway', 'keyVault', 'storageAccount',
+  'sqlDatabase', 'openAi', 'vmWindows', 'vmLinux', 'vmWindowsSql', 'postgresql', 'appService',
+  'containerRegistry', 'containerAppsEnvironment', 'containerAppPostgresql', 'containerAppBackend',
+  'containerAppFrontend', 'containerAppRuntime', 'logAnalyticsWorkspace', 'applicationInsights', 'serviceBus',
+  'dataFactory', 'databricks', 'eventGrid', 'redis', 'natGateway'];
+// Container platform, monitoring and messaging targets were added later: an input.json without them is still valid (missing = "no").
+const OPTIONAL_TARGETS = ['containerRegistry', 'containerAppsEnvironment', 'containerAppPostgresql', 'containerAppBackend',
+  'containerAppFrontend', 'containerAppRuntime', 'logAnalyticsWorkspace', 'applicationInsights', 'serviceBus',
+  'dataFactory', 'databricks', 'eventGrid', 'redis', 'natGateway'];
+const ACCESS = ['rbac', 'pim'];
+const errors = [];
+core.setOutput('deploy-plan', '[]');
+core.setOutput('deploy-count', '0');
+
+let cfg;
+try { cfg = JSON.parse(fs.readFileSync('input.json', 'utf8')); }
+catch (err) { core.setFailed(`input.json could not be read: ${err.message}`); return; }
+
+const environment = String(cfg.environment ?? '').trim();
+if (!ENVIRONMENTS.includes(environment)) errors.push(`"environment" must be one of ${ENVIRONMENTS.join(', ')} (found "${environment}").`);
+
+// Deployment target: workload, system, purpose and region shared by every resource.
+const target = cfg.target;
+let workload = '', system = '', purpose = '', location = '';
+if (target === null || typeof target !== 'object' || Array.isArray(target)) errors.push('"target" must be an object with workload, system, purpose and location.');
+else {
+  for (const key of Object.keys(target)) if (!['workload', 'system', 'purpose', 'location'].includes(key)) errors.push(`"target.${key}" is not supported. Supported: workload, system, purpose, location.`);
+  workload = String(target.workload ?? '').trim();
+  system = String(target.system ?? '').trim();
+  purpose = String(target.purpose ?? '').trim();
+  location = String(target.location ?? '').trim();
+  if (!/^(int-[a-z0-9]+-[a-z0-9]+(-[a-z0-9]+)*|app-[a-z0-9]+(-[a-z0-9]+)*|platform-svc|shared-infra)$/.test(workload)) {
+    errors.push(`"target.workload" must be int-<system>-<entity>, app-<name>, platform-svc or shared-infra in lowercase (found "${workload}").`);
+  }
+  if (!/^[a-z0-9]+$/.test(system)) errors.push(`"target.system" must be a lowercase token such as sap, okta or fleet (found "${system}").`);
+  // purpose is used in every name, including the Key Vault (max 24) and storage account
+  // (no spaces, no hyphens, all lowercase), so it is limited to 2-11 lowercase letters/digits.
+  if (!/^[a-z0-9]{2,11}$/.test(purpose)) errors.push(`"target.purpose" must be 2-11 lowercase letters/digits - no spaces, no hyphens (found "${purpose}").`);
+  if (!/^[a-z0-9]+$/.test(location)) errors.push(`"target.location" must be an Azure region name such as eastus (found "${location}").`);
+}
+core.setOutput('environment', environment);
+core.setOutput('workload', workload);
+core.setOutput('system', system);
+core.setOutput('purpose', purpose);
+core.setOutput('location', location);
+
+// resourceTargets.<type> = "yes" | "no"; plus resourceTargets.VM_Backup ("yes" | "no") and
+// resourceTargets.azureFrontDoor ("yes" | "no"), both optional and validated below.
+const NESTED_TARGETS = ['VM_Backup', 'azureFrontDoor'];
+const isPlainObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+const targets = {};
+const rt = cfg.resourceTargets;
+const rtObj = isPlainObject(rt) ? rt : {};
+// VM backup and Front Door used to be top-level sections; they now live in resourceTargets.
+if (cfg.backup !== undefined) errors.push('"backup" has moved: use "resourceTargets.VM_Backup": "yes" | "no" instead of the top-level "backup" section.');
+if (cfg.azureFrontDoor !== undefined) errors.push('"azureFrontDoor" has moved: put the "azureFrontDoor" section inside "resourceTargets".');
+if (!isPlainObject(rt)) errors.push('"resourceTargets" must be an object.');
+else {
+  for (const key of Object.keys(rt)) if (!TARGETS.includes(key) && !NESTED_TARGETS.includes(key)) errors.push(`"resourceTargets.${key}" is not a supported resource type. Supported: ${[...TARGETS, ...NESTED_TARGETS].join(', ')}.`);
+  for (const key of TARGETS) {
+    const value = String(rt[key] ?? (OPTIONAL_TARGETS.includes(key) ? 'no' : '')).trim().toLowerCase();
+    if (value !== 'yes' && value !== 'no') { errors.push(`"resourceTargets.${key}" must be "yes" or "no".`); targets[key] = 'no'; }
+    else targets[key] = value;
+  }
+}
+
+const yesNo = (value, where) => {
+  const v = String(value ?? '').trim().toLowerCase();
+  if (v !== 'yes' && v !== 'no') { errors.push(`"${where}" must be "yes" or "no".`); return 'no'; }
+  return v;
+};
+
+// resourceTargets.VM_Backup = "yes" | "no". Optional (missing = "no"). Only the flag lives in input.json; every
+// backup setting (redundancy, schedule, retention, ...) is a BACKUP_* GitHub Environment variable. VM backup
+// belongs to the VM flow: the vault and policy (modules/compute/backup.bicep) are planned only when VM_Backup
+// is "yes" AND at least one VM is "yes"; every VM in the plan is then protected by that one vault.
+const VM_KEYS = ['vmWindows', 'vmLinux', 'vmWindowsSql'];
+let backupDeploy = 'no';
+if (rtObj.VM_Backup !== undefined) {
+  if (typeof rtObj.VM_Backup !== 'string') errors.push('"resourceTargets.VM_Backup" must be "yes" or "no". Backup settings are BACKUP_* GitHub Environment variables (see modules/compute/README.md).');
+  else backupDeploy = yesNo(rtObj.VM_Backup, 'resourceTargets.VM_Backup');
+}
+const backupPlanned = backupDeploy === 'yes' && VM_KEYS.some(k => targets[k] === 'yes');
+// Fixed names: this job cannot read GitHub Environment variables, and vm.bicep needs the names.
+const BACKUP_VAULT = `rsv-pike-${purpose}-${environment}`;
+const BACKUP_POLICY = 'bkpol-vm-daily';
+if (backupDeploy === 'yes' && !backupPlanned) core.notice('resourceTargets.VM_Backup is "yes" but no VM is "yes" in resourceTargets: no Recovery Services vault is created and no VM is protected.');
+
+// resourceTargets.azureFrontDoor = "yes" | "no". Optional (missing = "no"). One flag only: the profile, the endpoint
+// and the WAF policy are deployed together. Every Front Door setting is a FRONT_DOOR_* GitHub Environment variable.
+const FD = 'resourceTargets.azureFrontDoor';
+if (isPlainObject(rtObj.azureFrontDoor)) errors.push(`"${FD}" is one yes/no flag: use "${FD}": "yes" | "no". The endpoint and the WAF policy are deployed with Front Door; their settings are FRONT_DOOR_* GitHub Environment variables (see modules/networking/azure-front-door/README.md).`);
+const fdPlanned = rtObj.azureFrontDoor !== undefined && !isPlainObject(rtObj.azureFrontDoor) && yesNo(rtObj.azureFrontDoor, FD) === 'yes';
+
+// accessRequests.<rbac|pim> = { "request": "yes|no", "requestorEmail": "user@domain" }
+const access = {}, emails = {};
+const ar = cfg.accessRequests;
+if (ar === null || typeof ar !== 'object' || Array.isArray(ar)) errors.push('"accessRequests" must be an object.');
+else {
+  for (const key of Object.keys(ar)) if (!ACCESS.includes(key)) errors.push(`"accessRequests.${key}" is not supported. Supported: ${ACCESS.join(', ')}.`);
+  for (const key of ACCESS) {
+    const entry = ar[key];
+    if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) { errors.push(`"accessRequests.${key}" must be an object with "request" and "requestorEmail".`); access[key] = 'no'; emails[key] = ''; continue; }
+    const request = String(entry.request ?? '').trim().toLowerCase();
+    if (request !== 'yes' && request !== 'no') { errors.push(`"accessRequests.${key}.request" must be "yes" or "no".`); access[key] = 'no'; }
+    else access[key] = request;
+    const email = String(entry.requestorEmail ?? '').trim();
+    if (access[key] === 'yes' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) errors.push(`"accessRequests.${key}.requestorEmail" must be a valid email address when request is "yes".`);
+    emails[key] = access[key] === 'yes' ? email : '';
+  }
+}
+core.setOutput('rbac', access.rbac || 'no');
+core.setOutput('pim', access.pim || 'no');
+core.setOutput('rbac-requestor-email', emails.rbac || '');
+core.setOutput('pim-requestor-email', emails.pim || '');
+
+// ---------------------------------------------------------------------------------
+// Resource name check: the names the modules will build are checked against the
+// Microsoft naming rules (length + characters) BEFORE anything is deployed, so a
+// too-long or invalid name never reaches Azure. Source:
+// https://learn.microsoft.com/azure/azure-resource-manager/management/resource-name-rules
+// Key Vault, storage account and Azure OpenAI get a unique suffix inside the module
+// (uniqueString of the resource group); only its length is known here.
+// ---------------------------------------------------------------------------------
+if (!errors.length) {
+  const NET = { re: /^[A-Za-z0-9]([A-Za-z0-9_.-]*[A-Za-z0-9_])?$/, chars: 'letters, digits, _ . - ; start with a letter/digit; end with a letter, digit or _' };
+  const LOWER = { re: /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/, chars: 'lowercase letters, digits and hyphens; cannot start or end with a hyphen' };
+  const ALNUM = { re: /^[a-z][a-z0-9]*$/, chars: 'lowercase letters and digits only (no spaces, no hyphens); start with a letter' };
+  const VM = { re: /^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?$/, chars: 'letters, digits and hyphens; no periods; cannot end with a hyphen' };
+  const RG = { re: /^[A-Za-z0-9_.()-]*[A-Za-z0-9_()-]$/, chars: 'letters, digits, _ . - ( ); cannot end with a period' };
+  // Unique-suffix names: base + suffix of up to 6 characters, never fewer than 3.
+  const suffixed = (base, max) => ({ name: base, suffix: Math.min(6, max - base.length) });
+  const vmName = os => `vm-pike-${system}-${purpose}-${os}-${environment}`;
+  const vmNames = os => [
+    { label: 'VM', name: vmName(os), min: 1, max: 64, ...VM },
+    { label: 'VM network interface', name: `nic-${vmName(os)}`, min: 1, max: 80, ...NET }];
+  // Container Apps: 2-32 lowercase letters, digits and hyphens; start with a letter; end alphanumeric; no "--".
+  const CA = { re: /^(?!.*--)[a-z][a-z0-9-]*[a-z0-9]$/, chars: 'lowercase letters, digits and hyphens; start with a letter; end with a letter/digit; no "--"' };
+  const caNames = role => [{ label: `Container App (${role})`, name: `ca-${workload}-${role}-${environment}`, min: 2, max: 32, ...CA }];
+  const NAME_RULES = {
+    resourceGroup: [{ label: 'Resource group', name: `rg-${workload}-${environment}`, min: 1, max: 90, ...RG }],
+    virtualNetwork: [{ label: 'Virtual network', name: `vnet-pike-${environment}`, min: 2, max: 64, ...NET }],
+    subnet: [{ label: 'Subnet', name: `snet-${purpose}`, min: 1, max: 80, ...NET }],
+    applicationGatewaySubnet: [{ label: 'Application Gateway subnet', name: `snet-${purpose}-agw`, min: 1, max: 80, ...NET }],
+    networkSecurityGroup: [{ label: 'Network security group', name: `nsg-pike-${purpose}-${environment}`, min: 1, max: 80, ...NET }],
+    routeTable: [{ label: 'Route table', name: `rt-pike-${purpose}-${environment}`, min: 1, max: 80, ...NET }],
+    natGateway: [
+      { label: 'NAT gateway', name: `ng-pike-${environment}`, min: 1, max: 80, ...NET },
+      { label: 'NAT gateway public IP', name: `pip-ng-pike-${environment}`, min: 1, max: 80, ...NET }],
+    loadBalancer: [{ label: 'Load balancer', name: `lb-pike-${purpose}-${environment}`, min: 1, max: 80, ...NET }],
+    applicationGateway: [
+      { label: 'Application Gateway', name: `agw-pike-${environment}`, min: 1, max: 80, ...NET },
+      { label: 'Application Gateway public IP', name: `pip-agw-pike-${environment}`, min: 1, max: 80, ...NET }],
+    keyVault: [{ label: 'Key Vault (globally unique)', ...suffixed(`kvpike${purpose}${environment}`, 24), min: 3, max: 24, ...ALNUM }],
+    storageAccount: [{ label: 'Storage account (globally unique)', ...suffixed(`stpike${purpose}${environment}`, 24), min: 3, max: 24, ...ALNUM }],
+    openAi: [{ label: 'Azure OpenAI account + custom subdomain (globally unique)', name: `oaipike${purpose}${environment}`, suffix: 6, min: 2, max: 64, ...ALNUM }],
+    sqlDatabase: [
+      { label: 'Azure SQL server (globally unique)', name: `sql-${workload}-${environment}-`, suffix: 6, min: 1, max: 63, re: /^[a-z0-9][a-z0-9-]*-$/, chars: 'lowercase letters, digits and hyphens; cannot start with a hyphen' },
+      { label: 'Azure SQL database', name: purpose, min: 1, max: 128, re: /^[^<>*%&:\\/?]*[^<>*%&:\\/?. ]$/, chars: 'no < > * % & : \\ / ? ; cannot end with a period or space' }],
+    postgresql: [
+      { label: 'PostgreSQL flexible server (globally unique)', name: `psql-pike-${purpose}-${environment}-`, suffix: 6, min: 3, max: 63, re: /^[a-z0-9][a-z0-9-]*-$/, chars: 'lowercase letters, digits and hyphens; cannot start with a hyphen' },
+      { label: 'PostgreSQL delegated subnet', name: `snet-${purpose}-psql`, min: 1, max: 80, ...NET }],
+    appService: [
+      { label: 'App Service plan', name: `asp-pike-${purpose}-${environment}`, min: 1, max: 60, ...LOWER },
+      { label: 'App Service web app (globally unique)', name: `app-pike-${purpose}-${environment}-`, suffix: 6, min: 2, max: 60, re: /^[a-z0-9][a-z0-9-]*-$/, chars: 'lowercase letters, digits and hyphens; cannot start with a hyphen' },
+      { label: 'App Service integration subnet', name: `snet-${purpose}-app`, min: 1, max: 80, ...NET }],
+    // Log Analytics workspace: 4-63 letters, digits and hyphens. App Insights: 1-260, no % & \ ? / and no trailing space or period.
+    logAnalyticsWorkspace: [{ label: 'Log Analytics workspace', name: `log-pike-${environment}`, min: 4, max: 63, re: /^[A-Za-z0-9][A-Za-z0-9-]*[A-Za-z0-9]$/, chars: 'letters, digits and hyphens; start and end with a letter/digit' }],
+    // Service Bus namespace (globally unique): 6-50 letters, digits and hyphens, start with a letter; suffix added in the module.
+    serviceBus: [{ label: 'Service Bus namespace (globally unique)', name: `sbns-pike-${environment}-`, suffix: 6, min: 6, max: 50, re: /^[a-z][a-z0-9-]*-$/, chars: 'lowercase letters, digits and hyphens; start with a letter' }],
+    applicationInsights: [{ label: 'Application Insights', name: `appi-${workload}-${environment}`, min: 1, max: 260, re: /^[^%&\\?/]*[^%&\\?/. ]$/, chars: 'no % & \\ ? / ; cannot end with a space or period' }],
+    // Data factory, Event Grid topic and Azure Managed Redis (globally unique): letters, digits and hyphens, no "--"; suffix added in the module.
+    dataFactory: [{ label: 'Data factory (globally unique)', name: `adf-pike-${purpose}-${environment}-`.toLowerCase(), suffix: 6, min: 3, max: 63, re: /^(?!.*--)[a-z0-9][a-z0-9-]*-$/, chars: 'letters, digits and hyphens; start with a letter/digit; no "--"' }],
+    databricks: [
+      { label: 'Databricks workspace', name: `dbw-pike-${purpose}-${environment}`, min: 3, max: 64, re: /^[A-Za-z0-9_-]+$/, chars: 'letters, digits, _ and -' },
+      { label: 'Databricks managed resource group', name: `rg-${workload}-${environment}-dbw-managed`, min: 1, max: 90, ...RG },
+      { label: 'Databricks NSG (VNet injection)', name: `nsg-pike-${purpose}-dbw-${environment}`, min: 1, max: 80, ...NET },
+      { label: 'Databricks container subnet (VNet injection)', name: `snet-${purpose}-dbw-container`, min: 1, max: 80, ...NET }],
+    eventGrid: [{ label: 'Event Grid topic (unique in the region)', name: `evgt-pike-${purpose}-${environment}-`.toLowerCase(), suffix: 6, min: 3, max: 50, re: /^[a-z0-9][a-z0-9-]*-$/, chars: 'letters, digits and hyphens' }],
+    redis: [{ label: 'Azure Managed Redis (globally unique)', name: `redis-pike-${purpose}-${environment}-`.toLowerCase(), suffix: 6, min: 1, max: 60, re: /^(?!.*--)[a-z][a-z0-9-]*-$/, chars: 'letters, digits and hyphens; start with a letter; no "--"' }],
+    vmWindows: vmNames('win'),
+    vmLinux: vmNames('lnx'),
+    vmWindowsSql: vmNames('sql'),
+    containerRegistry: [{ label: 'Container registry (globally unique)', name: `crpike${purpose}${environment}`, suffix: 6, min: 5, max: 50, ...ALNUM }],
+    containerAppsEnvironment: [
+      { label: 'Container Apps environment', name: `cae-pike-${environment}`, min: 2, max: 60, ...CA },
+      { label: 'Container Apps infrastructure subnet', name: `snet-${purpose}-cae`, min: 1, max: 80, ...NET }],
+    containerAppPostgresql: caNames('psql'),
+    containerAppBackend: caNames('backend'),
+    containerAppFrontend: caNames('frontend'),
+    containerAppRuntime: caNames('runtime'),
+    // Recovery Services vault: 2-50 letters, digits and hyphens, starting with a letter.
+    // Front Door: profile 1-260, endpoint 2-46 (letters, digits, hyphens), WAF policy letters and digits only.
+    frontDoor: [
+      { label: 'Front Door profile', name: `afd-pike-${environment}`, min: 1, max: 260, re: /^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?$/, chars: 'letters, digits and hyphens; start and end with a letter/digit' },
+      { label: 'Front Door endpoint', name: `fde-pike-${purpose}-${environment}`, min: 2, max: 46, re: /^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?$/, chars: 'letters, digits and hyphens; start and end with a letter/digit' },
+      ...(fdPlanned ? [{ label: 'Front Door WAF policy', name: `fdfppike${purpose}${environment}`, min: 1, max: 128, re: /^[A-Za-z][A-Za-z0-9]*$/, chars: 'letters and digits; start with a letter' }] : [])],
+    vmBackup: [{ label: 'Recovery Services vault (VM backup)', name: BACKUP_VAULT, min: 2, max: 50, re: /^[A-Za-z][A-Za-z0-9-]*[A-Za-z0-9]$/, chars: 'letters, digits and hyphens; start with a letter; end with a letter/digit' }]
+  };
+  const nameRows = [];
+  // The Key Vault is also checked when a Container App will add it automatically.
+  const caPlanned = ['containerAppPostgresql', 'containerAppBackend', 'containerAppFrontend', 'containerAppRuntime'].some(k => targets[k] === 'yes');
+  const kvAuto = caPlanned && targets.keyVault !== 'yes';
+  for (const key of ['resourceGroup', ...TARGETS.filter(k => k !== 'resourceGroup' && targets[k] === 'yes'), ...(kvAuto ? ['keyVault'] : []), ...(backupPlanned ? ['vmBackup'] : []), ...(fdPlanned ? ['frontDoor'] : [])]) {
+    for (const r of NAME_RULES[key] || []) {
+      const suffix = r.suffix || 0;
+      const length = r.name.length + suffix;
+      const shown = suffix ? `${r.name} + ${suffix}-char unique suffix` : r.name;
+      const problems = [];
+      if (suffix && suffix < 3) problems.push('not enough room left for the unique suffix');
+      if (length < r.min || length > r.max) problems.push(`${length} characters (allowed ${r.min}-${r.max})`);
+      if (!r.re.test(r.name)) problems.push(`invalid characters (allowed: ${r.chars})`);
+      if (problems.length) errors.push(`${r.label} name "${shown}" is invalid: ${problems.join('; ')}. Shorten target.workload / target.system / target.purpose.`);
+      nameRows.push(`| ${r.label} | \`${shown}\` | ${length} / ${r.min}-${r.max} | ${problems.length ? '❌' : '✅'} |`);
+    }
+  }
+  await core.summary.addRaw(`## Resource name check\n\n| Resource | Name | Length / allowed | OK |\n|---|---|---|---|\n${nameRows.join('\n')}\n\n`).write();
+}
+
+if (errors.length) { core.setFailed('input.json is invalid:\n- ' + errors.join('\n- ')); return; }
+
+// ---------------------------------------------------------------------------------
+// Module catalogue, in dependency-safe order. Only existing modules are listed.
+//   requires: hard prerequisites, added to the plan automatically when missing.
+//   after:    ordering-only links, used when that resource is also in the plan.
+//   values:   values computed by the workflow; variables: GitHub Environment variables;
+//   secrets:  module parameter -> GitHub Environment secret NAME (value never in the plan).
+// ---------------------------------------------------------------------------------
+const T = { environmentName: environment, workload, systemName: system, location, purpose };
+const tok = (...names) => Object.fromEntries(names.map(n => [n, T[n]]));
+const vmVars = (image, size) => ({
+  imageReference: image, vmSize: size, adminUsername: 'VM_ADMIN_USERNAME',
+  privateIpAllocationMethod: 'VM_PRIVATE_IP_ALLOCATION_METHOD', osDiskStorageAccountType: 'VM_DISK_TYPE',
+  osDiskSizeGB: 'VM_OS_DISK_SIZE_GB', enableBootDiagnostics: 'VM_BOOT_DIAGNOSTICS_ENABLED', tags: 'RESOURCE_TAGS'
+});
+// One generic module serves every Container App purpose (as vm.bicep serves every VM type). The whole app
+// definition is one JSON GitHub Environment variable; GitHub-held secret values are an optional GitHub secret.
+// The Key Vault is a hard prerequisite of every Container App (like the resource group): when an app is "yes"
+// and keyVault is "no", the vault is added to the plan automatically and created only if it does not exist.
+const containerApp = (key, role, varName, label, after) => ({
+  key, label: `Container App - ${label}`, short: `ca${role}`, moduleSuffix: ` (${role})`,
+  template: 'modules/container-platform/container-apps/containerApp.bicep', type: 'Microsoft.App/containerApps',
+  requires: ['containerAppsEnvironment', 'keyVault'], after: ['containerRegistry', ...after],
+  values: { appRole: role, ...tok('environmentName', 'workload', 'location', 'purpose') },
+  variables: { app: `CONTAINER_APP_${varName}_CONFIG`, tags: 'RESOURCE_TAGS' },
+  optionalVariables: { diagnosticWorkspaceId: 'LOG_ANALYTICS_WORKSPACE_ID' },
+  optionalSecrets: { secretValues: `CONTAINER_APP_${varName}_SECRETS` } });
+const CATALOG = [
+  { key: 'resourceGroup', label: 'Resource Group', short: 'rg', scope: 'subscription',
+    template: 'modules/RG/resourcegroup.bicep', type: 'Microsoft.Resources/resourceGroups', requires: [],
+    expectedName: `rg-${workload}-${environment}`,
+    values: tok('environmentName', 'workload', 'location'),
+    variables: { tags: 'RESOURCE_TAGS' } },
+  // Shared workspace log-pike-<env>. Every setting is a LOG_ANALYTICS_* variable (nothing fixed per environment).
+  // Added automatically (created only if missing) when applicationInsights is "yes" and this target is "no".
+  { key: 'logAnalyticsWorkspace', label: 'Log Analytics Workspace', short: 'log',
+    template: 'modules/log-analytics/logAnalytics.bicep', type: 'Microsoft.OperationalInsights/workspaces', requires: ['resourceGroup'],
+    expectedName: `log-pike-${environment}`,
+    values: tok('environmentName', 'workload', 'location'),
+    variables: { skuName: 'LOG_ANALYTICS_SKU', retentionInDays: 'LOG_ANALYTICS_RETENTION_DAYS', dailyQuotaGb: 'LOG_ANALYTICS_DAILY_QUOTA_GB',
+      disableLocalAuth: 'LOG_ANALYTICS_DISABLE_LOCAL_AUTH', publicNetworkAccessForIngestion: 'LOG_ANALYTICS_PUBLIC_NETWORK_ACCESS_INGESTION',
+      publicNetworkAccessForQuery: 'LOG_ANALYTICS_PUBLIC_NETWORK_ACCESS_QUERY', tags: 'RESOURCE_TAGS' },
+    optionalVariables: { capacityReservationLevel: 'LOG_ANALYTICS_CAPACITY_RESERVATION_GB' } },
+  { key: 'networkSecurityGroup', label: 'Network Security Group', short: 'nsg',
+    template: 'modules/networking/nsg.bicep', type: 'Microsoft.Network/networkSecurityGroups', requires: ['resourceGroup'],
+    values: tok('environmentName', 'workload', 'location', 'purpose'),
+    variables: { securityRules: 'NSG_SECURITY_RULES', tags: 'RESOURCE_TAGS' } },
+  { key: 'routeTable', label: 'Route Table', short: 'rt',
+    template: 'modules/networking/routetable.bicep', type: 'Microsoft.Network/routeTables', requires: ['resourceGroup'],
+    values: tok('environmentName', 'workload', 'location', 'purpose'),
+    variables: { disableBgpRoutePropagation: 'ROUTE_TABLE_DISABLE_BGP_PROPAGATION', routes: 'ROUTE_TABLE_ROUTES', tags: 'RESOURCE_TAGS' } },
+  // NAT gateway ng-pike-<env> + public IP pip-ng-pike-<env>: outbound internet for the subnets that attach it
+  // (Databricks host and container subnets). One per VNet; settings from the NAT_GATEWAY group.
+  { key: 'natGateway', label: 'NAT Gateway', short: 'ng',
+    template: 'modules/networking/natGateway.bicep', type: 'Microsoft.Network/natGateways', requires: ['resourceGroup'],
+    values: tok('environmentName', 'workload', 'location'),
+    expectedName: `ng-pike-${environment}`,
+    variables: { idleTimeoutInMinutes: 'NAT_GATEWAY_IDLE_TIMEOUT_IN_MINUTES', tags: 'RESOURCE_TAGS' },
+    optionalVariables: { publicIpZones: 'NAT_GATEWAY_PUBLIC_IP_ZONES', diagnosticWorkspaceId: 'LOG_ANALYTICS_WORKSPACE_ID' } },
+  // An existing VNet is never re-applied, so subnets added later are not removed.
+  { key: 'virtualNetwork', label: 'Virtual Network', short: 'vnet', alwaysSkipIfExists: true,
+    template: 'modules/networking/vnet.bicep', type: 'Microsoft.Network/virtualNetworks', requires: ['resourceGroup'],
+    values: tok('environmentName', 'workload', 'location'),
+    variables: { addressPrefixes: 'VNET_ADDRESS_PREFIXES', dnsServers: 'VNET_DNS_SERVERS', tags: 'RESOURCE_TAGS' } },
+  // The NSG / route table (same purpose) are associated only when they are "yes" in input.json.
+  { key: 'subnet', label: 'Subnet', short: 'snet',
+    template: 'modules/networking/subnet.bicep', type: 'Microsoft.Network/virtualNetworks/subnets',
+    requires: ['virtualNetwork'], after: ['networkSecurityGroup', 'routeTable'],
+    values: { ...tok('environmentName', 'purpose'),
+      attachNetworkSecurityGroup: String(targets.networkSecurityGroup === 'yes'),
+      attachRouteTable: String(targets.routeTable === 'yes') },
+    variables: { addressPrefix: 'SUBNET_ADDRESS_PREFIX', serviceEndpoints: 'SUBNET_SERVICE_ENDPOINTS',
+      privateEndpointNetworkPolicies: 'SUBNET_PRIVATE_ENDPOINT_NETWORK_POLICIES',
+      privateLinkServiceNetworkPolicies: 'SUBNET_PRIVATE_LINK_SERVICE_NETWORK_POLICIES' } },
+  { key: 'applicationGatewaySubnet', label: 'Application Gateway Subnet', short: 'agwsnet',
+    template: 'modules/networking/applicationGatewaySubnet.bicep', type: 'Microsoft.Network/virtualNetworks/subnets',
+    requires: ['virtualNetwork'],
+    values: tok('environmentName', 'purpose'),
+    variables: { subnetAddressPrefix: 'APP_GATEWAY_SUBNET_ADDRESS_PREFIX' } },
+  { key: 'loadBalancer', label: 'Load Balancer', short: 'lb',
+    template: 'modules/loadbalancer/lb.bicep', type: 'Microsoft.Network/loadBalancers', requires: ['subnet'],
+    values: tok('environmentName', 'workload', 'location', 'purpose'),
+    variables: { skuName: 'LOAD_BALANCER_SKU', skuTier: 'LOAD_BALANCER_TIER', frontends: 'LOAD_BALANCER_FRONTENDS',
+      backendPools: 'LOAD_BALANCER_BACKEND_POOLS', probes: 'LOAD_BALANCER_PROBES', loadBalancingRules: 'LOAD_BALANCER_RULES', tags: 'RESOURCE_TAGS' } },
+  { key: 'applicationGateway', label: 'Application Gateway', short: 'agw',
+    template: 'modules/networking/applicationGateway.bicep', type: 'Microsoft.Network/applicationGateways', requires: ['applicationGatewaySubnet'],
+    values: tok('environmentName', 'workload', 'location', 'purpose'),
+    variables: { skuName: 'APP_GATEWAY_SKU', privateFrontendIp: 'APP_GATEWAY_PRIVATE_FRONTEND_IP', minCapacity: 'APP_GATEWAY_MIN_CAPACITY',
+      maxCapacity: 'APP_GATEWAY_MAX_CAPACITY', enableHttp2: 'APP_GATEWAY_ENABLE_HTTP2', frontendPorts: 'APP_GATEWAY_FRONTEND_PORTS',
+      backendPools: 'APP_GATEWAY_BACKEND_POOLS', backendHttpSettings: 'APP_GATEWAY_BACKEND_HTTP_SETTINGS', healthProbes: 'APP_GATEWAY_HEALTH_PROBES',
+      listeners: 'APP_GATEWAY_LISTENERS', routingRules: 'APP_GATEWAY_ROUTING_RULES', tags: 'RESOURCE_TAGS' } },
+  { key: 'keyVault', label: 'Key Vault', short: 'kv',
+    template: 'modules/security/keyvault.bicep', type: 'Microsoft.KeyVault/vaults', requires: ['resourceGroup'],
+    values: tok('environmentName', 'workload', 'location', 'purpose'),
+    variables: { skuName: 'KEY_VAULT_SKU', skuFamily: 'KEY_VAULT_SKU_FAMILY', enableRbacAuthorization: 'KEY_VAULT_RBAC_AUTHORIZATION',
+      enablePurgeProtection: 'KEY_VAULT_PURGE_PROTECTION', softDeleteRetentionInDays: 'KEY_VAULT_SOFT_DELETE_RETENTION_DAYS',
+      publicNetworkAccess: 'KEY_VAULT_PUBLIC_NETWORK_ACCESS', tags: 'RESOURCE_TAGS' },
+    // Optional GitHub secret KEY_VAULT_SECRETS {"<name>":"<value>"}: written as vault secrets in the same deployment.
+    // applyWhenSecretsSet: an existing vault added only as a prerequisite is re-applied when the secret is set,
+    // so the secrets are still written; without it the existing vault is left untouched.
+    optionalSecrets: { secretValues: 'KEY_VAULT_SECRETS' }, applyWhenSecretsSet: true },
+  { key: 'storageAccount', label: 'Storage Account', short: 'st',
+    template: 'modules/storage/storageAccount.bicep', type: 'Microsoft.Storage/storageAccounts', requires: ['resourceGroup'],
+    values: tok('environmentName', 'workload', 'location', 'purpose'),
+    variables: { skuName: 'STORAGE_ACCOUNT_SKU', kind: 'STORAGE_ACCOUNT_KIND', accessTier: 'STORAGE_ACCOUNT_ACCESS_TIER',
+      minimumTlsVersion: 'STORAGE_ACCOUNT_MIN_TLS_VERSION', supportsHttpsTrafficOnly: 'STORAGE_ACCOUNT_HTTPS_ONLY',
+      allowBlobPublicAccess: 'STORAGE_ACCOUNT_ALLOW_BLOB_PUBLIC_ACCESS', allowSharedKeyAccess: 'STORAGE_ACCOUNT_ALLOW_SHARED_KEY_ACCESS',
+      publicNetworkAccess: 'STORAGE_ACCOUNT_PUBLIC_NETWORK_ACCESS', containerNames: 'STORAGE_ACCOUNT_CONTAINER_NAMES',
+      blobServiceName: 'STORAGE_ACCOUNT_BLOB_SERVICE_NAME', containerPublicAccess: 'STORAGE_ACCOUNT_CONTAINER_PUBLIC_ACCESS', tags: 'RESOURCE_TAGS' } },
+  { key: 'sqlDatabase', label: 'Azure SQL Database', short: 'sql',
+    template: 'modules/database/sql.bicep', type: 'Microsoft.Sql/servers', requires: ['resourceGroup'],
+    values: tok('environmentName', 'workload', 'location', 'purpose'),
+    variables: { administratorLogin: 'AZURE_SQL_ADMIN_USERNAME', sqlServerVersion: 'AZURE_SQL_VERSION', databaseSkuName: 'AZURE_SQL_SKU',
+      databaseSkuTier: 'AZURE_SQL_TIER', databaseCapacity: 'AZURE_SQL_CAPACITY', databaseMaxSizeGB: 'AZURE_SQL_MAX_SIZE_GB',
+      publicNetworkAccess: 'AZURE_SQL_PUBLIC_NETWORK_ACCESS', minimumTlsVersion: 'AZURE_SQL_MIN_TLS_VERSION', tags: 'RESOURCE_TAGS' },
+    secrets: { administratorLoginPassword: 'SQL_ADMIN_PASSWORD' } },
+  { key: 'openAi', label: 'Azure OpenAI', short: 'oai',
+    template: 'modules/ai/openai.bicep', type: 'Microsoft.CognitiveServices/accounts', requires: ['resourceGroup'],
+    values: tok('environmentName', 'workload', 'location', 'purpose'),
+    variables: { skuName: 'AZURE_OPENAI_SKU', publicNetworkAccess: 'AZURE_OPENAI_PUBLIC_NETWORK_ACCESS', tags: 'RESOURCE_TAGS' } },
+  // VM backup: input.json resourceTargets.VM_Backup. One vault + policy shared by every VM of the
+  // plan, deployed before the VMs; each VM entry then gets backupVaultName/backupPolicyName (see the plan).
+  { key: 'vmBackup', label: 'VM Backup - Recovery Services vault + policy', short: 'rsv',
+    template: 'modules/compute/backup.bicep', type: 'Microsoft.RecoveryServices/vaults', requires: ['resourceGroup'],
+    // Required settings: a missing variable fails this entry (and blocks the VMs) with the variable's name.
+    // Optional settings: not set -> the secure default in backup.bicep applies.
+    values: tok('environmentName', 'workload', 'location', 'purpose'),
+    variables: { storageRedundancy: 'BACKUP_STORAGE_REDUNDANCY', policyType: 'BACKUP_POLICY_TYPE', scheduleTime: 'BACKUP_SCHEDULE_TIME',
+      timeZone: 'BACKUP_TIME_ZONE', dailyRetentionDays: 'BACKUP_DAILY_RETENTION_DAYS', instantRestoreDays: 'BACKUP_INSTANT_RESTORE_DAYS', tags: 'RESOURCE_TAGS' },
+    optionalVariables: { crossRegionRestore: 'BACKUP_CROSS_REGION_RESTORE', publicNetworkAccess: 'BACKUP_PUBLIC_NETWORK_ACCESS',
+      softDeleteState: 'BACKUP_SOFT_DELETE_STATE', softDeleteRetentionDays: 'BACKUP_SOFT_DELETE_RETENTION_DAYS', immutabilityState: 'BACKUP_IMMUTABILITY_STATE',
+      crossSubscriptionRestore: 'BACKUP_CROSS_SUBSCRIPTION_RESTORE', weeklyRetentionWeeks: 'BACKUP_WEEKLY_RETENTION_WEEKS', weeklyRetentionDay: 'BACKUP_WEEKLY_RETENTION_DAY',
+      monthlyRetentionMonths: 'BACKUP_MONTHLY_RETENTION_MONTHS', yearlyRetentionYears: 'BACKUP_YEARLY_RETENTION_YEARS',
+      diagnosticWorkspaceId: 'LOG_ANALYTICS_WORKSPACE_ID', alertActionGroupId: 'BACKUP_ALERT_ACTION_GROUP_ID' } },
+  { key: 'vmWindows', label: 'VM - Windows', short: 'vmwin', moduleSuffix: ' (windows)', after: ['vmBackup'],
+    template: 'modules/compute/vm.bicep', type: 'Microsoft.Compute/virtualMachines', requires: ['subnet'],
+    values: { vmType: 'windows', ...tok('environmentName', 'workload', 'systemName', 'location', 'purpose') },
+    variables: vmVars('VM_WINDOWS_IMAGE', 'VM_WINDOWS_SIZE'),
+    secrets: { vmAdminPassword: 'VM_ADMIN_PASSWORD' } },
+  { key: 'vmLinux', label: 'VM - Linux', short: 'vmlnx', moduleSuffix: ' (linux)', after: ['vmBackup'],
+    template: 'modules/compute/vm.bicep', type: 'Microsoft.Compute/virtualMachines', requires: ['subnet'],
+    values: { vmType: 'linux', ...tok('environmentName', 'workload', 'systemName', 'location', 'purpose') },
+    variables: vmVars('VM_LINUX_IMAGE', 'VM_LINUX_SIZE'),
+    secrets: { vmAdminPassword: 'VM_ADMIN_PASSWORD' } },
+  { key: 'vmWindowsSql', label: 'VM - Windows with SQL image', short: 'vmsql', moduleSuffix: ' (windows-sql)', after: ['vmBackup'],
+    template: 'modules/compute/vm.bicep', type: 'Microsoft.Compute/virtualMachines', requires: ['subnet'],
+    values: { vmType: 'windows-sql', ...tok('environmentName', 'workload', 'systemName', 'location', 'purpose') },
+    variables: vmVars('VM_WINDOWS_SQL_IMAGE', 'VM_WINDOWS_SQL_SIZE'),
+    secrets: { vmAdminPassword: 'VM_ADMIN_PASSWORD' } },
+  { key: 'postgresql', label: 'PostgreSQL Flexible Server', short: 'psql',
+    template: 'modules/database/postgresql.bicep', type: 'Microsoft.DBforPostgreSQL/flexibleServers', requires: ['virtualNetwork'],
+    values: tok('environmentName', 'workload', 'location', 'purpose'),
+    variables: { administratorLogin: 'POSTGRESQL_ADMIN_USERNAME', version: 'POSTGRESQL_VERSION', skuName: 'POSTGRESQL_SKU',
+      skuTier: 'POSTGRESQL_TIER', storageSizeGB: 'POSTGRESQL_STORAGE_SIZE_GB', backupRetentionDays: 'POSTGRESQL_BACKUP_RETENTION_DAYS',
+      geoRedundantBackup: 'POSTGRESQL_GEO_REDUNDANT_BACKUP', highAvailabilityMode: 'POSTGRESQL_HA_MODE',
+      subnetAddressPrefix: 'POSTGRESQL_SUBNET_ADDRESS_PREFIX', privateDnsZoneName: 'POSTGRESQL_PRIVATE_DNS_ZONE_NAME', tags: 'RESOURCE_TAGS' },
+    secrets: { administratorLoginPassword: 'POSTGRESQL_ADMIN_PASSWORD' } },
+  // Creates its own delegated subnet snet-<purpose>-app for VNet integration, like PostgreSQL.
+  { key: 'appService', label: 'App Service (Web App)', short: 'app',
+    template: 'modules/appservice/appService.bicep', type: 'Microsoft.Web/sites', requires: ['virtualNetwork'],
+    values: tok('environmentName', 'workload', 'location', 'purpose'),
+    variables: { skuName: 'APP_SERVICE_PLAN_SKU', capacity: 'APP_SERVICE_PLAN_CAPACITY', zoneRedundant: 'APP_SERVICE_ZONE_REDUNDANT',
+      linuxFxVersion: 'APP_SERVICE_RUNTIME', alwaysOn: 'APP_SERVICE_ALWAYS_ON', minTlsVersion: 'APP_SERVICE_MIN_TLS_VERSION',
+      publicNetworkAccess: 'APP_SERVICE_PUBLIC_NETWORK_ACCESS', allowedIpRanges: 'APP_SERVICE_ALLOWED_IP_RANGES',
+      routeAllTraffic: 'APP_SERVICE_ROUTE_ALL_TRAFFIC', subnetAddressPrefix: 'APP_SERVICE_SUBNET_ADDRESS_PREFIX',
+      appSettings: 'APP_SERVICE_APP_SETTINGS', tags: 'RESOURCE_TAGS' } },
+  // Workspace-based App Insights appi-<workload>-<env>. Writes to LOG_ANALYTICS_WORKSPACE_ID when set, otherwise to
+  // log-pike-<env> (a hard prerequisite, created only if missing). When appService is also "yes" it runs right after it and
+  // connects that web app: connection string + Entra ID auth merged into its app settings, Monitoring Metrics Publisher for
+  // its identity, diagnostic settings for the web app and plan. Running after App Service also restores the telemetry app
+  // settings that appService.bicep replaces on every run.
+  { key: 'applicationInsights', label: 'Application Insights', short: 'appi',
+    template: 'modules/app-insights/appInsights.bicep', type: 'Microsoft.Insights/components',
+    requires: ['logAnalyticsWorkspace'], after: ['appService'],
+    expectedName: `appi-${workload}-${environment}`,
+    values: { ...tok('environmentName', 'workload', 'location', 'purpose'), connectAppService: String(targets.appService === 'yes') },
+    variables: { applicationType: 'APP_INSIGHTS_APPLICATION_TYPE', disableLocalAuth: 'APP_INSIGHTS_DISABLE_LOCAL_AUTH',
+      publicNetworkAccessForIngestion: 'APP_INSIGHTS_PUBLIC_NETWORK_ACCESS_INGESTION', publicNetworkAccessForQuery: 'APP_INSIGHTS_PUBLIC_NETWORK_ACCESS_QUERY',
+      samplingPercentage: 'APP_INSIGHTS_SAMPLING_PERCENTAGE', tags: 'RESOURCE_TAGS',
+      ...(targets.appService === 'yes' ? { agentExtensionVersion: 'APP_INSIGHTS_AGENT_EXTENSION_VERSION' } : {}) },
+    optionalVariables: { workspaceResourceId: 'LOG_ANALYTICS_WORKSPACE_ID' } },
+  // Service Bus namespace sbns-pike-<env>-<suffix> with optional queues, topics, subscriptions and Data Sender/Receiver
+  // grants (Joel's Pike-Platform modules/service-bus). Its SERVICE_BUS_* variables are in the main GitHub
+  // Environment (dev), like every other module. Diagnostics go to LOG_ANALYTICS_WORKSPACE_ID when set.
+  { key: 'serviceBus', label: 'Service Bus Namespace', short: 'sbns',
+    template: 'modules/service-bus/serviceBus.bicep', type: 'Microsoft.ServiceBus/namespaces', requires: ['resourceGroup'],
+    values: tok('environmentName', 'workload', 'location'),
+    variables: { skuName: 'SERVICE_BUS_SKU', publicNetworkAccess: 'SERVICE_BUS_PUBLIC_NETWORK_ACCESS', tags: 'RESOURCE_TAGS' },
+    optionalVariables: { capacity: 'SERVICE_BUS_CAPACITY', zoneRedundant: 'SERVICE_BUS_ZONE_REDUNDANT',
+      queues: 'SERVICE_BUS_QUEUES', topics: 'SERVICE_BUS_TOPICS', grants: 'SERVICE_BUS_GRANTS',
+      privateEndpointSubnetId: 'SERVICE_BUS_PRIVATE_ENDPOINT_SUBNET_ID', privateDnsZoneId: 'SERVICE_BUS_PRIVATE_DNS_ZONE_ID',
+      diagnosticWorkspaceId: 'LOG_ANALYTICS_WORKSPACE_ID' } },
+  // Data and integration modules (Srinadh's eaas modules). Every setting comes from the DATA_FACTORY / DATABRICKS /
+  // EVENT_GRID / REDIS groups; diagnostics go to LOG_ANALYTICS_WORKSPACE_ID when set.
+  // Data factory adf-pike-<purpose>-<env>-<suffix> with managed VNet. Runs after the storage account when that is also in the
+  // plan, because DATA_FACTORY.dataLakeStorageAccountName may point at it.
+  { key: 'dataFactory', label: 'Data Factory', short: 'adf',
+    template: 'modules/data-factory/dataFactory.bicep', type: 'Microsoft.DataFactory/factories',
+    requires: ['resourceGroup'], after: ['storageAccount'],
+    values: tok('environmentName', 'workload', 'location', 'purpose'),
+    variables: { publicNetworkAccess: 'DATA_FACTORY_PUBLIC_NETWORK_ACCESS', tags: 'RESOURCE_TAGS' },
+    optionalVariables: { managedVirtualNetwork: 'DATA_FACTORY_MANAGED_VIRTUAL_NETWORK', dataLakeStorageAccountName: 'DATA_FACTORY_DATA_LAKE_STORAGE_ACCOUNT_NAME',
+      privateEndpointSubnetId: 'DATA_FACTORY_PRIVATE_ENDPOINT_SUBNET_ID', privateDnsZoneId: 'DATA_FACTORY_PRIVATE_DNS_ZONE_ID',
+      portalPrivateDnsZoneId: 'DATA_FACTORY_PORTAL_PRIVATE_DNS_ZONE_ID', diagnosticWorkspaceId: 'LOG_ANALYTICS_WORKSPACE_ID' } },
+  // Databricks workspace dbw-pike-<purpose>-<env>. With both subnet prefixes it creates its own NSG and two delegated subnets
+  // in vnet-pike-<env> (VNet injection), like App Service, and attaches the NAT gateway ng-pike-<env> to both subnets
+  // (a prerequisite: clusters without public IPs need it for outbound access). Deployed only while it does not exist:
+  // VNet injection and the managed resource group are fixed at creation, and Databricks maintains the NSG rules afterwards.
+  { key: 'databricks', label: 'Databricks Workspace', short: 'dbw', alwaysSkipIfExists: true,
+    template: 'modules/databricks/databricks.bicep', type: 'Microsoft.Databricks/workspaces', requires: ['virtualNetwork', 'natGateway'],
+    values: { ...tok('environmentName', 'workload', 'location', 'purpose'), natGatewayName: `ng-pike-${environment}` },
+    expectedName: `dbw-pike-${purpose}-${environment}`,
+    variables: { skuName: 'DATABRICKS_SKU', publicNetworkAccess: 'DATABRICKS_PUBLIC_NETWORK_ACCESS', tags: 'RESOURCE_TAGS' },
+    optionalVariables: { noPublicIp: 'DATABRICKS_NO_PUBLIC_IP', hostSubnetAddressPrefix: 'DATABRICKS_HOST_SUBNET_ADDRESS_PREFIX',
+      containerSubnetAddressPrefix: 'DATABRICKS_CONTAINER_SUBNET_ADDRESS_PREFIX', diagnosticWorkspaceId: 'LOG_ANALYTICS_WORKSPACE_ID' } },
+  // Event Grid custom topic evgt-pike-<purpose>-<env>-<suffix>, Entra ID publishing, optional IP rules / private endpoint / grants.
+  { key: 'eventGrid', label: 'Event Grid Topic', short: 'evgt',
+    template: 'modules/event-grid/eventGrid.bicep', type: 'Microsoft.EventGrid/topics', requires: ['resourceGroup'],
+    values: tok('environmentName', 'workload', 'location', 'purpose'),
+    variables: { publicNetworkAccess: 'EVENT_GRID_PUBLIC_NETWORK_ACCESS', tags: 'RESOURCE_TAGS' },
+    optionalVariables: { allowedIpRanges: 'EVENT_GRID_ALLOWED_IP_RANGES', inputSchema: 'EVENT_GRID_INPUT_SCHEMA',
+      disableLocalAuth: 'EVENT_GRID_DISABLE_LOCAL_AUTH', grants: 'EVENT_GRID_GRANTS',
+      privateEndpointSubnetId: 'EVENT_GRID_PRIVATE_ENDPOINT_SUBNET_ID', privateDnsZoneId: 'EVENT_GRID_PRIVATE_DNS_ZONE_ID',
+      diagnosticWorkspaceId: 'LOG_ANALYTICS_WORKSPACE_ID' } },
+  // Azure Managed Redis (successor of Azure Cache for Redis) redis-pike-<purpose>-<env>-<suffix>, Entra ID only.
+  { key: 'redis', label: 'Azure Managed Redis', short: 'redis',
+    template: 'modules/redis/redis.bicep', type: 'Microsoft.Cache/redisEnterprise', requires: ['resourceGroup'],
+    values: tok('environmentName', 'workload', 'location', 'purpose'),
+    variables: { skuName: 'REDIS_SKU', highAvailability: 'REDIS_HIGH_AVAILABILITY', publicNetworkAccess: 'REDIS_PUBLIC_NETWORK_ACCESS', tags: 'RESOURCE_TAGS' },
+    optionalVariables: { evictionPolicy: 'REDIS_EVICTION_POLICY', clusteringPolicy: 'REDIS_CLUSTERING_POLICY',
+      accessPrincipalIds: 'REDIS_ACCESS_PRINCIPAL_IDS',
+      privateEndpointSubnetId: 'REDIS_PRIVATE_ENDPOINT_SUBNET_ID', privateDnsZoneId: 'REDIS_PRIVATE_DNS_ZONE_ID',
+      diagnosticWorkspaceId: 'LOG_ANALYTICS_WORKSPACE_ID' } },
+  // Container platform (modules/container-platform). Optional features (private endpoint, CMK, IP rules,
+  // diagnostics, ...) are optionalVariables: when the variable is not set, the module's secure default applies.
+  { key: 'containerRegistry', label: 'Container Registry', short: 'cr',
+    template: 'modules/container-platform/container-registry/containerRegistry.bicep', type: 'Microsoft.ContainerRegistry/registries',
+    requires: ['resourceGroup'], after: ['subnet'],
+    values: tok('environmentName', 'workload', 'location', 'purpose'),
+    variables: { skuName: 'CONTAINER_REGISTRY_SKU', publicNetworkAccess: 'CONTAINER_REGISTRY_PUBLIC_NETWORK_ACCESS',
+      zoneRedundancy: 'CONTAINER_REGISTRY_ZONE_REDUNDANCY', tags: 'RESOURCE_TAGS' },
+    // The optional settings are one JSON variable, CONTAINER_REGISTRY_OPTIONS: keys are module parameter names
+    // (adminUserEnabled, anonymousPullEnabled, allowedIpRanges, networkRuleBypassOptions, dataEndpointEnabled,
+    // roleAssignmentMode, roleAssignments, policies, identity, customerManagedKey, privateEndpoint). Unset = module defaults.
+    optionalJsonVariable: 'CONTAINER_REGISTRY_OPTIONS',
+    // Images copied into the registry right after it is deployed (or found existing), before any Container App:
+    // CONTAINER_REGISTRY_IMPORTS = [{"source":"docker.io/library/postgres:16-alpine","image":"postgres:16-alpine"}].
+    imageImportsVariable: 'CONTAINER_REGISTRY_IMPORTS',
+    optionalVariables: { diagnosticWorkspaceId: 'LOG_ANALYTICS_WORKSPACE_ID' } },
+  // Creates its own delegated subnet snet-<purpose>-cae, like PostgreSQL and App Service. Deployed once and shared by every app;
+  // added automatically (created only if missing) when a Container App is "yes" and this target is "no".
+  { key: 'containerAppsEnvironment', label: 'Container Apps Environment', short: 'cae',
+    template: 'modules/container-platform/container-apps/containerAppsEnvironment.bicep', type: 'Microsoft.App/managedEnvironments',
+    requires: ['virtualNetwork'], after: ['subnet'],
+    values: tok('environmentName', 'workload', 'location', 'purpose'),
+    variables: { subnetAddressPrefix: 'CONTAINER_APPS_ENVIRONMENT_SUBNET_ADDRESS_PREFIX', internal: 'CONTAINER_APPS_ENVIRONMENT_INTERNAL',
+      zoneRedundant: 'CONTAINER_APPS_ENVIRONMENT_ZONE_REDUNDANT', workloadProfiles: 'CONTAINER_APPS_ENVIRONMENT_WORKLOAD_PROFILES',
+      publicNetworkAccess: 'CONTAINER_APPS_ENVIRONMENT_PUBLIC_NETWORK_ACCESS', tags: 'RESOURCE_TAGS' },
+    optionalVariables: { peerTrafficEncryptionEnabled: 'CONTAINER_APPS_ENVIRONMENT_PEER_ENCRYPTION', mtlsEnabled: 'CONTAINER_APPS_ENVIRONMENT_MTLS',
+      identityType: 'CONTAINER_APPS_ENVIRONMENT_IDENTITY_TYPE', privateEndpoint: 'CONTAINER_APPS_ENVIRONMENT_PRIVATE_ENDPOINT',
+      nfsStorages: 'CONTAINER_APPS_ENVIRONMENT_NFS_STORAGES', diagnosticWorkspaceId: 'LOG_ANALYTICS_WORKSPACE_ID' } },
+  // The database comes before the backend that uses it (a failed database blocks the backend). The frontend and
+  // runtime only call the backend at run time, so a failed backend does not block them.
+  containerApp('containerAppPostgresql', 'psql', 'POSTGRESQL', 'PostgreSQL', []),
+  containerApp('containerAppBackend', 'backend', 'BACKEND', 'Backend', ['postgresql', 'containerAppPostgresql']),
+  containerApp('containerAppFrontend', 'frontend', 'FRONTEND', 'Frontend', []),
+  containerApp('containerAppRuntime', 'runtime', 'RUNTIME', 'Runtime', []),
+  // Azure Front Door: input.json resourceTargets.azureFrontDoor (flags), settings from FRONT_DOOR_* variables. Listed
+  // last and ordered after the usual origins, so an origin deployed in the same run exists first. afterBlocks: false
+  // -> a failed origin (App Service, storage, Container App) does NOT block Front Door: an origin is only a host
+  // name, so Front Door deploys and reports that origin unhealthy until it answers. The run still fails for the origin.
+  { key: 'frontDoor', label: 'Azure Front Door', short: 'afd',
+    template: 'modules/networking/azure-front-door/frontDoor.bicep', type: 'Microsoft.Cdn/profiles', requires: ['resourceGroup'],
+    after: ['storageAccount', 'appService', 'containerAppBackend', 'containerAppFrontend', 'containerAppRuntime'], afterBlocks: false,
+    values: { ...tok('environmentName', 'workload', 'purpose'), deployEndpoint: true, deployWaf: true },
+    variables: { skuName: 'FRONT_DOOR_SKU', tags: 'RESOURCE_TAGS' },
+    optionalVariables: { originResponseTimeoutSeconds: 'FRONT_DOOR_RESPONSE_TIMEOUT_SECONDS', originGroups: 'FRONT_DOOR_ORIGIN_GROUPS',
+      routes: 'FRONT_DOOR_ROUTES', customDomains: 'FRONT_DOOR_CUSTOM_DOMAINS', ruleSets: 'FRONT_DOOR_RULE_SETS',
+      wafPolicy: 'FRONT_DOOR_WAF_POLICY', diagnosticWorkspaceId: 'LOG_ANALYTICS_WORKSPACE_ID' } }
+];
+
+// Self-check: every prerequisite must come earlier in the catalogue.
+const position = Object.fromEntries(CATALOG.map((c, i) => [c.key, i]));
+for (const c of CATALOG) for (const d of [...c.requires, ...(c.after || [])]) {
+  if (!(d in position) || position[d] >= position[c.key]) { core.setFailed(`Workflow catalogue error: ${d} must be listed before ${c.key}.`); return; }
+}
+
+// Selected resources plus every prerequisite they need (transitively).
+const reason = {};
+for (const c of CATALOG) if (targets[c.key] === 'yes') reason[c.key] = 'Requested in input.json';
+if (backupPlanned) reason.vmBackup = 'Requested in input.json (resourceTargets.VM_Backup = yes)';
+if (fdPlanned) reason.frontDoor = 'Requested in input.json (resourceTargets.azureFrontDoor = yes; endpoint and WAF are deployed with it)';
+let added = true;
+while (added) {
+  added = false;
+  for (const c of CATALOG) if (reason[c.key]) for (const d of c.requires) {
+    if (!reason[d]) { reason[d] = `Prerequisite of ${c.key} (added automatically)`; added = true; }
+  }
+}
+
+const runId = context.runId, attempt = process.env.GITHUB_RUN_ATTEMPT || '1';
+const plan = CATALOG.filter(c => reason[c.key]).map(c => {
+  const auto = targets[c.key] !== 'yes' && !(c.key === 'vmBackup' && backupPlanned) && !(c.key === 'frontDoor' && fdPlanned);
+  // With backup on, every VM is protected by the vault deployed before it (names are deterministic).
+  const values = backupPlanned && VM_KEYS.includes(c.key)
+    ? { ...c.values, backupVaultName: BACKUP_VAULT, backupPolicyName: BACKUP_POLICY } : c.values;
+  return {
+    key: c.key, label: c.label, template: c.template, scope: c.scope || 'resourceGroup',
+    type: c.type, moduleName: c.template + (c.moduleSuffix || ''),
+    deploymentName: `pike-${c.short}-${runId}-${attempt}`,
+    values, variables: c.variables, secrets: c.secrets || {},
+    optionalVariables: c.optionalVariables || {}, optionalSecrets: c.optionalSecrets || {},
+    applyWhenSecretsSet: !!c.applyWhenSecretsSet,
+    optionalJsonVariable: c.optionalJsonVariable || '',
+    imageImportsVariable: c.imageImportsVariable || '',
+    // Auto-added prerequisites are only created when missing (the resource group is always applied).
+    skipIfExistsType: (c.alwaysSkipIfExists || (auto && c.key !== 'resourceGroup')) ? c.type : '',
+    expectedName: c.expectedName || '',
+    // dependsOn blocks the entry when one of them fails. "after" links block too, unless the entry sets
+    // afterBlocks: false; then they only order the entry (orderedAfter) and a failure is reported as a warning.
+    dependsOn: [...c.requires, ...(c.afterBlocks === false ? [] : (c.after || []).filter(d => reason[d]))],
+    orderedAfter: c.afterBlocks === false ? (c.after || []).filter(d => reason[d]) : [],
+    reason: reason[c.key], autoAdded: auto,
+    githubEnvironment: environment
+  };
+});
+
+core.setOutput('deploy-plan', JSON.stringify(plan));
+core.setOutput('deploy-count', String(plan.length));
+
+for (const p of plan) if (p.autoAdded) core.notice(`${p.label} added to the plan: ${p.reason}.`);
+const rows = plan.map((p, i) => `| ${i + 1} | ${p.label} | \`${p.moduleName}\` | \`${p.githubEnvironment}\` | ${p.reason}${p.skipIfExistsType ? ' - created only if missing' : ''} |`);
+const accessRows = ACCESS.filter(k => access[k] === 'yes').map(k => `- ${k.toUpperCase()} request (runs after the deployment plan)`);
+await core.summary.addRaw(
+  `## Deployment plan (${environment})\n\nWorkload \`${workload}\` · system \`${system}\` · purpose \`${purpose}\` · region \`${location}\`\n\n` +
+  (plan.length ? `Deployed one at a time, in this order:\n\n| # | Resource | Module | Variables from | Why |\n|---|---|---|---|---|\n${rows.join('\n')}\n` : 'No resources are selected in input.json.\n') +
+  (backupPlanned ? `\n**VM backup:** every VM in this plan is protected by \`${BACKUP_VAULT}\` with policy \`${BACKUP_POLICY}\` (settings from the BACKUP_* variables of this environment).\n` : '') +
+  (fdPlanned ? `\n**Azure Front Door:** profile \`afd-pike-${environment}\`, endpoint \`fde-pike-${purpose}-${environment}\`, WAF \`fdfppike${purpose}${environment}\` (settings from the FRONT_DOOR_* variables of this environment).\n` : '') +
+  (accessRows.length ? `\n**Access requests**\n\n${accessRows.join('\n')}\n` : '')
+).write();
+
+2026-12-16T10:17:36.1761847Z   github-token: ***
+2026-12-16T10:17:36.1762184Z   debug: false
+2026-12-16T10:17:36.1762469Z   user-agent: actions/github-script
+2026-12-16T10:17:36.1762834Z   result-encoding: json
+2026-12-16T10:17:36.1763133Z   retries: 0
+2026-12-16T10:17:36.1763456Z   retry-exempt-status-codes: 400,401,403,404,422
+2026-12-16T10:17:36.1763883Z ##[endgroup]
+2026-12-16T10:17:36.1996923Z ##[warning]Environment variable 'INPUT_SCRIPT' exceeds the maximum supported length. Environment variable length: 51293 , Maximum supported length: 32766
+2026-12-16T10:17:36.4448615Z ##[notice]Resource Group added to the plan: Prerequisite of logAnalyticsWorkspace (added automatically).
+2026-12-16T10:17:36.4453111Z ##[notice]Virtual Network added to the plan: Prerequisite of databricks (added automatically).

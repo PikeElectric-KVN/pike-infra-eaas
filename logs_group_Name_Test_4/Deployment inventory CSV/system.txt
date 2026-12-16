@@ -1,0 +1,7 @@
+2026-12-16T10:51:23.0040000Z Evaluating inventory.if
+2026-12-16T10:51:23.0040000Z Evaluating: always()
+2026-12-16T10:51:23.0040000Z Result: true
+2026-12-16T10:51:23.2270000Z Job is about to start running on the runner: 
+2026-12-16T10:51:23.2230000Z Requested labels: self-hosted, X64, Windows
+2026-12-16T10:51:23.2230000Z Job defined at: PikeElectric/pike-infra-eaas/.github/workflows/deploy.yml@refs/heads/dev
+2026-12-16T10:51:23.2230000Z Waiting for a runner to pick up this job...

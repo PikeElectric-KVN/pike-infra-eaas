@@ -1,0 +1,77 @@
+﻿2026-12-16T10:18:14.4040622Z ##[group]Run actions/checkout@v4
+2026-12-16T10:18:14.4042265Z with:
+2026-12-16T10:18:14.4042977Z   persist-credentials: false
+2026-12-16T10:18:14.4043776Z   repository: PikeElectric/pike-infra-eaas
+2026-12-16T10:18:14.4050985Z   token: ***
+2026-12-16T10:18:14.4051640Z   ssh-strict: true
+2026-12-16T10:18:14.4052276Z   ssh-user: git
+2026-12-16T10:18:14.4052851Z   clean: true
+2026-12-16T10:18:14.4053488Z   sparse-checkout-cone-mode: true
+2026-12-16T10:18:14.4054228Z   fetch-depth: 1
+2026-12-16T10:18:14.4054832Z   fetch-tags: false
+2026-12-16T10:18:14.4055491Z   show-progress: true
+2026-12-16T10:18:14.4056193Z   lfs: false
+2026-12-16T10:18:14.4056844Z   submodules: false
+2026-12-16T10:18:14.4057482Z   set-safe-directory: true
+2026-12-16T10:18:14.4058225Z   allow-unsafe-pr-checkout: false
+2026-12-16T10:18:14.4059557Z ##[endgroup]
+2026-12-16T10:18:18.9042837Z Syncing repository: PikeElectric/pike-infra-eaas
+2026-12-16T10:18:18.9076704Z ##[group]Getting Git version info
+2026-12-16T10:18:18.9280135Z Working directory is 'f:\actions-runner\_work\pike-infra-eaas\pike-infra-eaas'
+2026-12-16T10:18:18.9518719Z [command]"C:\Program Files\Git\cmd\git.exe" version
+2026-12-16T10:18:18.9524688Z git version 2.42.0.windows.2
+2026-12-16T10:18:19.0017959Z ##[endgroup]
+2026-12-16T10:18:19.0909072Z Temporarily overriding HOME='f:\actions-runner\_work\_temp\17f0838e-406c-4c81-a057-246998b2412f' before making global git config changes
+2026-12-16T10:18:19.0915983Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-16T10:18:19.0919336Z [command]"C:\Program Files\Git\cmd\git.exe" config --global --add safe.directory f:\actions-runner\_work\pike-infra-eaas\pike-infra-eaas
+2026-12-16T10:18:19.1059060Z [command]"C:\Program Files\Git\cmd\git.exe" config --local --get remote.origin.url
+2026-12-16T10:18:19.1096694Z https://github.com/PikeElectric/pike-infra-eaas
+2026-12-16T10:18:19.1222392Z ##[group]Removing previously created refs, to avoid conflicts
+2026-12-16T10:18:19.1259371Z [command]"C:\Program Files\Git\cmd\git.exe" rev-parse --symbolic-full-name --verify --quiet HEAD
+2026-12-16T10:18:19.1288213Z refs/heads/dev
+2026-12-16T10:18:19.1806835Z [command]"C:\Program Files\Git\cmd\git.exe" checkout --detach
+2026-12-16T10:18:19.1845538Z HEAD is now at 7952874 Merge pull request #160 from PikeElectric/feature
+2026-12-16T10:18:19.2893268Z ##[endgroup]
+2026-12-16T10:18:19.2937229Z [command]"C:\Program Files\Git\cmd\git.exe" submodule status
+2026-12-16T10:18:19.3049306Z ##[group]Cleaning the repository
+2026-12-16T10:18:19.3094504Z [command]"C:\Program Files\Git\cmd\git.exe" clean -ffdx
+2026-12-16T10:18:19.3163513Z [command]"C:\Program Files\Git\cmd\git.exe" reset --hard HEAD
+2026-12-16T10:18:19.3191013Z HEAD is now at 7952874 Merge pull request #160 from PikeElectric/feature
+2026-12-16T10:18:19.3275831Z ##[endgroup]
+2026-12-16T10:18:19.3305939Z ##[group]Disabling automatic garbage collection
+2026-12-16T10:18:19.3312714Z [command]"C:\Program Files\Git\cmd\git.exe" config --local gc.auto 0
+2026-12-16T10:18:19.3374993Z ##[endgroup]
+2026-12-16T10:18:19.3387960Z ##[group]Setting up auth
+2026-12-16T10:18:19.3402595Z [command]"C:\Program Files\Git\cmd\git.exe" config --local --name-only --get-regexp core\.sshCommand
+2026-12-16T10:18:19.4145584Z [command]"C:\Program Files\Git\cmd\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+2026-12-16T10:18:21.8746534Z [command]"C:\Program Files\Git\cmd\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-16T10:18:22.0343938Z [command]"C:\Program Files\Git\cmd\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+2026-12-16T10:18:24.3542752Z [command]"C:\Program Files\Git\cmd\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-16T10:18:24.4505753Z [command]"C:\Program Files\Git\cmd\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+2026-12-16T10:18:26.9357449Z [command]"C:\Program Files\Git\cmd\git.exe" config --local http.https://github.com/.extraheader "AUTHORIZATION: basic ***"
+2026-12-16T10:18:27.1563560Z ##[endgroup]
+2026-12-16T10:18:27.1905914Z ##[group]Fetching the repository
+2026-12-16T10:18:27.2015655Z [command]"C:\Program Files\Git\cmd\git.exe" -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +79528740ed971b068d06c80d41f42d6d60635840:refs/remotes/origin/dev
+2026-12-16T10:18:28.3386831Z ##[endgroup]
+2026-12-16T10:18:28.3388264Z ##[group]Determining the checkout info
+2026-12-16T10:18:28.3393698Z ##[endgroup]
+2026-12-16T10:18:28.3403099Z [command]"C:\Program Files\Git\cmd\git.exe" sparse-checkout disable
+2026-12-16T10:18:28.4490518Z [command]"C:\Program Files\Git\cmd\git.exe" config --local --unset-all extensions.worktreeConfig
+2026-12-16T10:18:28.5642487Z ##[group]Checking out the ref
+2026-12-16T10:18:28.5676468Z [command]"C:\Program Files\Git\cmd\git.exe" checkout --progress --force -B dev refs/remotes/origin/dev
+2026-12-16T10:18:28.7240650Z branch 'dev' set up to track 'origin/dev'.
+2026-12-16T10:18:28.7327572Z Your branch is up to date with 'origin/dev'.
+2026-12-16T10:18:28.7387487Z Switched to and reset branch 'dev'
+2026-12-16T10:18:28.7773295Z ##[endgroup]
+2026-12-16T10:18:28.9258511Z [command]"C:\Program Files\Git\cmd\git.exe" log -1 --format=%H
+2026-12-16T10:18:29.0238143Z 79528740ed971b068d06c80d41f42d6d60635840
+2026-12-16T10:18:29.0378466Z ##[group]Removing auth
+2026-12-16T10:18:29.0384135Z [command]"C:\Program Files\Git\cmd\git.exe" config --local --name-only --get-regexp core\.sshCommand
+2026-12-16T10:18:29.1371435Z [command]"C:\Program Files\Git\cmd\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+2026-12-16T10:18:31.4193582Z [command]"C:\Program Files\Git\cmd\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-16T10:18:31.5084485Z http.https://github.com/.extraheader
+2026-12-16T10:18:31.5181843Z [command]"C:\Program Files\Git\cmd\git.exe" config --local --unset-all http.https://github.com/.extraheader
+2026-12-16T10:18:31.6241523Z [command]"C:\Program Files\Git\cmd\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+2026-12-16T10:18:34.0551790Z [command]"C:\Program Files\Git\cmd\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-16T10:18:34.2189985Z [command]"C:\Program Files\Git\cmd\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+2026-12-16T10:18:36.5549927Z ##[endgroup]

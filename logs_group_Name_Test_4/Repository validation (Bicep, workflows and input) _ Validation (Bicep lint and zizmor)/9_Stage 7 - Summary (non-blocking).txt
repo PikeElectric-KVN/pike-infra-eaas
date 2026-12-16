@@ -1,0 +1,26 @@
+﻿2026-12-16T10:16:58.7527394Z ##[group]Run $failed = @()
+2026-12-16T10:16:58.7528152Z [36;1m$failed = @()[0m
+2026-12-16T10:16:58.7528713Z [36;1mforeach ($step in @([0m
+2026-12-16T10:16:58.7529554Z [36;1m  @{ Name="Stage 1 - Bicep installation"; Outcome="success" },[0m
+2026-12-16T10:16:58.7530567Z [36;1m  @{ Name="Stage 2 - Bicep lint"; Outcome="success" },[0m
+2026-12-16T10:16:58.7531429Z [36;1m  @{ Name="Stage 3 - zizmor validation"; Outcome="success" },[0m
+2026-12-16T10:16:58.7532673Z [36;1m  @{ Name="Stage 4 - zizmor CSV"; Outcome="success" },[0m
+2026-12-16T10:16:58.7534189Z [36;1m  @{ Name="Stage 5 - Bicep lint CSV"; Outcome="success" }[0m
+2026-12-16T10:16:58.7535040Z [36;1m)) {[0m
+2026-12-16T10:16:58.7535945Z [36;1m  if ($step.Outcome -ne "success") { $failed += "$($step.Name): $($step.Outcome)" }[0m
+2026-12-16T10:16:58.7537016Z [36;1m}[0m
+2026-12-16T10:16:58.7537434Z [36;1m[0m
+2026-12-16T10:16:58.7537895Z [36;1mif ($failed.Count -gt 0) {[0m
+2026-12-16T10:16:58.7538742Z [36;1m  Write-Warning "One or more stages reported errors:"[0m
+2026-12-16T10:16:58.7539745Z [36;1m  $failed | ForEach-Object { Write-Warning $_ }[0m
+2026-12-16T10:16:58.7540898Z [36;1m  Write-Host "The job continued and attempted to generate and upload the reports."[0m
+2026-12-16T10:16:58.7541940Z [36;1m} else {[0m
+2026-12-16T10:16:58.7542760Z [36;1m  Write-Host "All stages completed successfully."[0m
+2026-12-16T10:16:58.7543503Z [36;1m}[0m
+2026-12-16T10:16:58.7544373Z [36;1mWrite-Host "Validation findings are informational and do not block this workflow."[0m
+2026-12-16T10:16:58.7599533Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-12-16T10:16:58.7600441Z env:
+2026-12-16T10:16:58.7601019Z   BICEP_CLI_PATH: f:\actions-runner\_work\_temp\bicep.exe
+2026-12-16T10:16:58.7601808Z ##[endgroup]
+2026-12-16T10:16:59.6385719Z All stages completed successfully.
+2026-12-16T10:16:59.6397120Z Validation findings are informational and do not block this workflow.

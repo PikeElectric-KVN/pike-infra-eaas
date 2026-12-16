@@ -1,0 +1,22 @@
+﻿2026-12-16T10:17:51.8829468Z ##[group]Run azure/login@v2
+2026-12-16T10:17:51.8831042Z with:
+2026-12-16T10:17:51.8831980Z   client-id: ***
+2026-12-16T10:17:51.8832770Z   tenant-id: ***
+2026-12-16T10:17:51.8833574Z   subscription-id: ***
+2026-12-16T10:17:51.8834306Z   enable-AzPSSession: false
+2026-12-16T10:17:51.8835119Z   environment: azurecloud
+2026-12-16T10:17:51.8835865Z   allow-no-subscriptions: false
+2026-12-16T10:17:51.8836697Z   audience: api://AzureADTokenExchange
+2026-12-16T10:17:51.8837561Z   auth-type: SERVICE_PRINCIPAL
+2026-12-16T10:17:51.8838644Z ##[endgroup]
+2026-12-16T10:17:52.1858738Z Running Azure CLI Login.
+2026-12-16T10:17:54.2022918Z [command]C:\Windows\system32\cmd.exe /D /S /C ""C:\Program Files\Microsoft SDKs\Azure\CLI2\wbin\az.cmd" cloud set -n azurecloud"
+2026-12-16T10:17:55.6926126Z Done setting cloud: "azurecloud"
+2026-12-16T10:17:57.6578528Z Federated token details:
+2026-12-16T10:17:57.6579602Z  issuer - https://token.actions.githubusercontent.com
+2026-12-16T10:17:57.6580813Z  subject claim - repo:PikeElectric@2332488/pike-infra-eaas@1395653635:environment:dev
+2026-12-16T10:17:57.6581959Z  audience - api://AzureADTokenExchange
+2026-12-16T10:17:57.6583167Z  job_workflow_ref - PikeElectric/pike-infra-eaas/.github/workflows/deploy.yml@refs/heads/dev
+2026-12-16T10:17:57.6584228Z Attempting Azure CLI login by using OIDC...
+2026-12-16T10:18:00.3348058Z Subscription is set successfully.
+2026-12-16T10:18:00.3433028Z Azure CLI login succeeds by using OIDC.

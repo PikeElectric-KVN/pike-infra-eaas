@@ -1,0 +1,14 @@
+﻿2026-12-16T10:16:59.8294834Z Post job cleanup.
+2026-12-16T10:17:00.2374745Z [command]"C:\Program Files\Git\cmd\git.exe" version
+2026-12-16T10:17:00.3661438Z git version 2.42.0.windows.2
+2026-12-16T10:17:00.3882482Z Temporarily overriding HOME='f:\actions-runner\_work\_temp\3bd13b09-1e19-47ad-992e-5864d93e50a2' before making global git config changes
+2026-12-16T10:17:00.3908463Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-16T10:17:00.3912804Z [command]"C:\Program Files\Git\cmd\git.exe" config --global --add safe.directory f:\actions-runner\_work\pike-infra-eaas\pike-infra-eaas
+2026-12-16T10:17:00.4900310Z [command]"C:\Program Files\Git\cmd\git.exe" config --local --name-only --get-regexp core\.sshCommand
+2026-12-16T10:17:00.5875010Z [command]"C:\Program Files\Git\cmd\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+2026-12-16T10:17:02.8094254Z [command]"C:\Program Files\Git\cmd\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-16T10:17:02.9095680Z http.https://github.com/.extraheader
+2026-12-16T10:17:02.9194776Z [command]"C:\Program Files\Git\cmd\git.exe" config --local --unset-all http.https://github.com/.extraheader
+2026-12-16T10:17:03.0545860Z [command]"C:\Program Files\Git\cmd\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+2026-12-16T10:17:05.4161564Z [command]"C:\Program Files\Git\cmd\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-16T10:17:05.5646997Z [command]"C:\Program Files\Git\cmd\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"

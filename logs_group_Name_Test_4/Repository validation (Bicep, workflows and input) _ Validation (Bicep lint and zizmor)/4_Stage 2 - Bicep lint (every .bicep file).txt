@@ -1,0 +1,134 @@
+﻿2026-12-16T10:15:38.0416550Z ##[group]Run $ErrorActionPreference = "Stop"
+2026-12-16T10:15:38.0417990Z [36;1m$ErrorActionPreference = "Stop"[0m
+2026-12-16T10:15:38.0419008Z [36;1m$reportDir = Join-Path $env:RUNNER_TEMP "pike-validation"[0m
+2026-12-16T10:15:38.0420328Z [36;1mNew-Item -ItemType Directory -Path $reportDir -Force | Out-Null[0m
+2026-12-16T10:15:38.0421526Z [36;1m$results = [System.Collections.Generic.List[object]]::new()[0m
+2026-12-16T10:15:38.0422740Z [36;1m$files = @(Get-ChildItem -Path . -Filter "*.bicep" -File -Recurse |[0m
+2026-12-16T10:15:38.0424010Z [36;1m  Where-Object { $_.FullName -notmatch '[\\/](\.git|\.bicep-cache)[\\/]' } |[0m
+2026-12-16T10:15:38.0425058Z [36;1m  Sort-Object FullName)[0m
+2026-12-16T10:15:38.0425802Z [36;1m[0m
+2026-12-16T10:15:38.0426737Z [36;1mif (-not $env:BICEP_CLI_PATH -or -not (Test-Path -LiteralPath $env:BICEP_CLI_PATH)) {[0m
+2026-12-16T10:15:38.0428790Z [36;1m  $results.Add([pscustomobject]@{ File="(repository)"; Status="FAIL"; Severity="Error"; Code=""; Line=""; Finding="Bicep CLI was not installed. See Stage 1." })[0m
+2026-12-16T10:15:38.0430631Z [36;1m} elseif ($files.Count -eq 0) {[0m
+2026-12-16T10:15:38.0432168Z [36;1m  $results.Add([pscustomobject]@{ File="(repository)"; Status="FAIL"; Severity="Error"; Code=""; Line=""; Finding="No Bicep files were found." })[0m
+2026-12-16T10:15:38.0433618Z [36;1m} else {[0m
+2026-12-16T10:15:38.0434190Z [36;1m  foreach ($file in $files) {[0m
+2026-12-16T10:15:38.0435316Z [36;1m    $relativePath = [IO.Path]::GetRelativePath((Get-Location).Path, $file.FullName)[0m
+2026-12-16T10:15:38.0436547Z [36;1m    Write-Host "::group::Bicep lint: $relativePath"[0m
+2026-12-16T10:15:38.0437889Z [36;1m    # bicep lint writes diagnostics to the console; do not let stderr lines stop the step.[0m
+2026-12-16T10:15:38.0439121Z [36;1m    $ErrorActionPreference = "Continue"[0m
+2026-12-16T10:15:38.0440047Z [36;1m    $output = & $env:BICEP_CLI_PATH lint $file.FullName 2>&1[0m
+2026-12-16T10:15:38.0441028Z [36;1m    $exitCode = $LASTEXITCODE[0m
+2026-12-16T10:15:38.0441835Z [36;1m    $ErrorActionPreference = "Stop"[0m
+2026-12-16T10:15:38.0443171Z [36;1m    $diagnostics = @($output | ForEach-Object { "$_".Trim() } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })[0m
+2026-12-16T10:15:38.0444493Z [36;1m    $matched = 0[0m
+2026-12-16T10:15:38.0445222Z [36;1m    foreach ($diagnostic in $diagnostics) {[0m
+2026-12-16T10:15:38.0446119Z [36;1m      $severity = "Info"[0m
+2026-12-16T10:15:38.0447095Z [36;1m      if ($diagnostic -match '(?i)\b(error|failed)\b') { $severity = "Error" }[0m
+2026-12-16T10:15:38.0448398Z [36;1m      elseif ($diagnostic -match '(?i)\bwarning\b') { $severity = "Warning" }[0m
+2026-12-16T10:15:38.0449920Z [36;1m      # BCP codes for compiler errors; named rules (for example no-unused-params) for linter findings.[0m
+2026-12-16T10:15:38.0451167Z [36;1m      $code = ""[0m
+2026-12-16T10:15:38.0452102Z [36;1m      if ($diagnostic -match '\b(BCP\d+)\b') { $code = $Matches[1] }[0m
+2026-12-16T10:15:38.0453561Z [36;1m      elseif ($diagnostic -match '(?:Warning|Error|Info)\s+([a-z][a-z0-9-]+):') { $code = $Matches[1] }[0m
+2026-12-16T10:15:38.0454739Z [36;1m      $line = ""[0m
+2026-12-16T10:15:38.0455673Z [36;1m      if ($diagnostic -match '\((\d+),(\d+)\)') { $line = $Matches[1] }[0m
+2026-12-16T10:15:38.0456916Z [36;1m      elseif ($diagnostic -match ':(\d+):(\d+)') { $line = $Matches[1] }[0m
+2026-12-16T10:15:38.0458170Z [36;1m      if ($exitCode -ne 0 -and $severity -eq "Info") { $severity = "Error" }[0m
+2026-12-16T10:15:38.0459721Z [36;1m      $status = if ($severity -eq "Error") { "FAIL" } elseif ($severity -eq "Warning") { "WARNING" } else { "INFO" }[0m
+2026-12-16T10:15:38.0461706Z [36;1m      $results.Add([pscustomobject]@{ File=$relativePath; Status=$status; Severity=$severity; Code=$code; Line=$line; Finding=$diagnostic })[0m
+2026-12-16T10:15:38.0463731Z [36;1m      $matched++[0m
+2026-12-16T10:15:38.0464378Z [36;1m    }[0m
+2026-12-16T10:15:38.0465077Z [36;1m    if ($exitCode -ne 0 -and $matched -eq 0) {[0m
+2026-12-16T10:15:38.0470301Z [36;1m      $results.Add([pscustomobject]@{ File=$relativePath; Status="FAIL"; Severity="Error"; Code=""; Line=""; Finding="Bicep lint failed with exit code $exitCode and returned no diagnostic text." })[0m
+2026-12-16T10:15:38.0472388Z [36;1m    } elseif ($exitCode -eq 0 -and $matched -eq 0) {[0m
+2026-12-16T10:15:38.0473958Z [36;1m      $results.Add([pscustomobject]@{ File=$relativePath; Status="PASS"; Severity="None"; Code=""; Line=""; Finding="No lint findings." })[0m
+2026-12-16T10:15:38.0475423Z [36;1m    }[0m
+2026-12-16T10:15:38.0476011Z [36;1m    Write-Host "::endgroup::"[0m
+2026-12-16T10:15:38.0476644Z [36;1m  }[0m
+2026-12-16T10:15:38.0477108Z [36;1m}[0m
+2026-12-16T10:15:38.0477713Z [36;1m[0m
+2026-12-16T10:15:38.0478822Z [36;1m$results | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $reportDir "bicep-findings.json") -Encoding UTF8[0m
+2026-12-16T10:15:38.0480400Z [36;1m$failed = @($results | Where-Object Status -eq "FAIL").Count[0m
+2026-12-16T10:15:38.0481750Z [36;1mWrite-Host "Bicep lint completed for $($files.Count) file(s); error findings: $failed."[0m
+2026-12-16T10:15:38.0483370Z [36;1mif ($failed -gt 0) { Write-Warning "Bicep findings were recorded. Continuing to the remaining stages." }[0m
+2026-12-16T10:15:38.0538133Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-12-16T10:15:38.0539179Z env:
+2026-12-16T10:15:38.0539916Z   BICEP_CLI_PATH: f:\actions-runner\_work\_temp\bicep.exe
+2026-12-16T10:15:38.0540768Z ##[endgroup]
+2026-12-16T10:15:39.1948044Z ##[group]Bicep lint: modules\access\pim\pim.bicep
+2026-12-16T10:15:40.9980429Z ##[endgroup]
+2026-12-16T10:15:40.9992895Z ##[group]Bicep lint: modules\access\rbac\RBAC_resource_group.bicep
+2026-12-16T10:15:42.6437535Z ##[endgroup]
+2026-12-16T10:15:42.6452158Z ##[group]Bicep lint: modules\access\rbac\RBAC_resource.bicep
+2026-12-16T10:15:44.2991536Z ##[endgroup]
+2026-12-16T10:15:44.3175311Z ##[group]Bicep lint: modules\access\rbac\RBAC_subscription.bicep
+2026-12-16T10:15:45.8836161Z ##[endgroup]
+2026-12-16T10:15:45.8848893Z ##[group]Bicep lint: modules\ai\openai.bicep
+2026-12-16T10:15:47.4996916Z ##[endgroup]
+2026-12-16T10:15:47.5133641Z ##[group]Bicep lint: modules\app-insights\appInsights.bicep
+2026-12-16T10:15:49.2942243Z ##[endgroup]
+2026-12-16T10:15:49.2952516Z ##[group]Bicep lint: modules\appservice\appService.bicep
+2026-12-16T10:15:51.5041696Z ##[endgroup]
+2026-12-16T10:15:51.5050878Z ##[group]Bicep lint: modules\compute\backup.bicep
+2026-12-16T10:15:53.5113535Z ##[endgroup]
+2026-12-16T10:15:53.5122102Z ##[group]Bicep lint: modules\compute\vm.bicep
+2026-12-16T10:15:55.8261661Z ##[endgroup]
+2026-12-16T10:15:55.8272716Z ##[group]Bicep lint: modules\container-platform\container-apps\containerApp.bicep
+2026-12-16T10:15:58.3441749Z ##[endgroup]
+2026-12-16T10:15:58.3443128Z ##[group]Bicep lint: modules\container-platform\container-apps\containerAppsEnvironment.bicep
+2026-12-16T10:15:59.9864796Z ##[endgroup]
+2026-12-16T10:15:59.9880029Z ##[group]Bicep lint: modules\container-platform\container-apps\environmentDefaultDomainZone.bicep
+2026-12-16T10:16:01.5182664Z ##[endgroup]
+2026-12-16T10:16:01.5203236Z ##[group]Bicep lint: modules\container-platform\container-registry\containerRegistry.bicep
+2026-12-16T10:16:03.7135731Z ##[endgroup]
+2026-12-16T10:16:03.7155866Z ##[group]Bicep lint: modules\data-factory\dataFactory.bicep
+2026-12-16T10:16:07.1235468Z ##[endgroup]
+2026-12-16T10:16:07.1248629Z ##[group]Bicep lint: modules\database\postgresql.bicep
+2026-12-16T10:16:09.1043193Z ##[endgroup]
+2026-12-16T10:16:09.1051031Z ##[group]Bicep lint: modules\database\sql.bicep
+2026-12-16T10:16:10.9547598Z ##[endgroup]
+2026-12-16T10:16:10.9555947Z ##[group]Bicep lint: modules\databricks\databricks.bicep
+2026-12-16T10:16:12.9331506Z ##[endgroup]
+2026-12-16T10:16:12.9340997Z ##[group]Bicep lint: modules\event-grid\eventGrid.bicep
+2026-12-16T10:16:14.6623759Z ##[endgroup]
+2026-12-16T10:16:14.6631148Z ##[group]Bicep lint: modules\loadbalancer\lb.bicep
+2026-12-16T10:16:16.2798029Z ##[endgroup]
+2026-12-16T10:16:16.2805698Z ##[group]Bicep lint: modules\log-analytics\logAnalytics.bicep
+2026-12-16T10:16:17.8334417Z ##[endgroup]
+2026-12-16T10:16:17.8342825Z ##[group]Bicep lint: modules\networking\applicationGateway.bicep
+2026-12-16T10:16:20.2174272Z ##[endgroup]
+2026-12-16T10:16:20.2186245Z ##[group]Bicep lint: modules\networking\applicationGatewaySubnet.bicep
+2026-12-16T10:16:22.2307177Z ##[endgroup]
+2026-12-16T10:16:22.2315198Z ##[group]Bicep lint: modules\networking\azure-front-door\frontDoor.bicep
+2026-12-16T10:16:24.5281899Z ##[endgroup]
+2026-12-16T10:16:24.5289558Z ##[group]Bicep lint: modules\networking\azure-front-door\frontDoorCustomDomain.bicep
+2026-12-16T10:16:26.3414630Z ##[endgroup]
+2026-12-16T10:16:26.3424007Z ##[group]Bicep lint: modules\networking\azure-front-door\frontDoorDnsRecords.bicep
+2026-12-16T10:16:27.7970656Z ##[endgroup]
+2026-12-16T10:16:27.7991147Z ##[group]Bicep lint: modules\networking\azure-front-door\frontDoorWaf.bicep
+2026-12-16T10:16:29.2672460Z ##[endgroup]
+2026-12-16T10:16:29.2688967Z ##[group]Bicep lint: modules\networking\natGateway.bicep
+2026-12-16T10:16:31.0529016Z ##[endgroup]
+2026-12-16T10:16:31.0540579Z ##[group]Bicep lint: modules\networking\nsg.bicep
+2026-12-16T10:16:32.5646231Z ##[endgroup]
+2026-12-16T10:16:32.5743524Z ##[group]Bicep lint: modules\networking\private-dns-zone\privateDnsZone.bicep
+2026-12-16T10:16:34.0147881Z ##[endgroup]
+2026-12-16T10:16:34.0155707Z ##[group]Bicep lint: modules\networking\private-endpoint\privateEndpoint.bicep
+2026-12-16T10:16:35.6221320Z ##[endgroup]
+2026-12-16T10:16:35.6253827Z ##[group]Bicep lint: modules\networking\routetable.bicep
+2026-12-16T10:16:37.1738089Z ##[endgroup]
+2026-12-16T10:16:37.1754017Z ##[group]Bicep lint: modules\networking\subnet.bicep
+2026-12-16T10:16:39.0466593Z ##[endgroup]
+2026-12-16T10:16:39.0473576Z ##[group]Bicep lint: modules\networking\vnet.bicep
+2026-12-16T10:16:40.9025924Z ##[endgroup]
+2026-12-16T10:16:40.9052043Z ##[group]Bicep lint: modules\redis\redis.bicep
+2026-12-16T10:16:42.6288056Z ##[endgroup]
+2026-12-16T10:16:42.6295579Z ##[group]Bicep lint: modules\RG\resourcegroup.bicep
+2026-12-16T10:16:44.1049871Z ##[endgroup]
+2026-12-16T10:16:44.1057014Z ##[group]Bicep lint: modules\security\keyvault.bicep
+2026-12-16T10:16:45.6610502Z ##[endgroup]
+2026-12-16T10:16:45.6617654Z ##[group]Bicep lint: modules\service-bus\serviceBus.bicep
+2026-12-16T10:16:47.4427760Z ##[endgroup]
+2026-12-16T10:16:47.4440724Z ##[group]Bicep lint: modules\storage\storageAccount.bicep
+2026-12-16T10:16:49.1130942Z ##[endgroup]
+2026-12-16T10:16:49.1533336Z Bicep lint completed for 38 file(s); error findings: 0.

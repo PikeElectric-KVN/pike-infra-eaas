@@ -1,0 +1,132 @@
+﻿2026-12-16T10:17:50.6479044Z Current runner version: '2.338.2'
+2026-12-16T10:17:50.6489662Z Runner name: 'azuv-ghrunner01'
+2026-12-16T10:17:50.6490704Z Runner group name: 'default'
+2026-12-16T10:17:50.6491775Z Machine name: 'azuv-ghrunner01'
+2026-12-16T10:17:50.6495797Z ##[group]GITHUB_TOKEN Permissions
+2026-12-16T10:17:50.6499153Z Contents: read
+2026-12-16T10:17:50.6499924Z Metadata: read
+2026-12-16T10:17:50.6500782Z ##[endgroup]
+2026-12-16T10:17:50.6505371Z Secret source: Actions
+2026-12-16T10:17:50.6507386Z Cache mode: write
+2026-12-16T10:17:50.6508727Z Prepare workflow directory
+2026-12-16T10:17:50.7374389Z Prepare all required actions
+2026-12-16T10:17:50.7484960Z Getting action download info
+2026-12-16T10:17:51.1126701Z Download action repository 'azure/login@v2' (SHA:7184910d9eb2b1c5e48f7073824a90609bb9b6d6)
+2026-12-16T10:17:51.3458467Z Download action repository 'actions/github-script@v7' (SHA:f28e40c7f34bde8b3046d885e986cb6290c5673b)
+2026-12-16T10:17:51.7130872Z Complete job name: Azure login and environment context
+2026-12-16T10:17:51.8829532Z ##[group]Run azure/login@v2
+2026-12-16T10:17:51.8831064Z with:
+2026-12-16T10:17:51.8831988Z   client-id: ***
+2026-12-16T10:17:51.8832776Z   tenant-id: ***
+2026-12-16T10:17:51.8833580Z   subscription-id: ***
+2026-12-16T10:17:51.8834311Z   enable-AzPSSession: false
+2026-12-16T10:17:51.8835125Z   environment: azurecloud
+2026-12-16T10:17:51.8835871Z   allow-no-subscriptions: false
+2026-12-16T10:17:51.8836704Z   audience: api://AzureADTokenExchange
+2026-12-16T10:17:51.8837566Z   auth-type: SERVICE_PRINCIPAL
+2026-12-16T10:17:51.8838655Z ##[endgroup]
+2026-12-16T10:17:52.1858803Z Running Azure CLI Login.
+2026-12-16T10:17:54.2023004Z [command]C:\Windows\system32\cmd.exe /D /S /C ""C:\Program Files\Microsoft SDKs\Azure\CLI2\wbin\az.cmd" cloud set -n azurecloud"
+2026-12-16T10:17:55.6926217Z Done setting cloud: "azurecloud"
+2026-12-16T10:17:57.6578577Z Federated token details:
+2026-12-16T10:17:57.6579634Z  issuer - https://token.actions.githubusercontent.com
+2026-12-16T10:17:57.6580920Z  subject claim - repo:PikeElectric@2332488/pike-infra-eaas@1395653635:environment:dev
+2026-12-16T10:17:57.6581971Z  audience - api://AzureADTokenExchange
+2026-12-16T10:17:57.6583186Z  job_workflow_ref - PikeElectric/pike-infra-eaas/.github/workflows/deploy.yml@refs/heads/dev
+2026-12-16T10:17:57.6584242Z Attempting Azure CLI login by using OIDC...
+2026-12-16T10:18:00.3348188Z Subscription is set successfully.
+2026-12-16T10:18:00.3433103Z Azure CLI login succeeds by using OIDC.
+2026-12-16T10:18:00.4485362Z ##[group]Run actions/github-script@v7
+2026-12-16T10:18:00.4486269Z with:
+2026-12-16T10:18:00.4527510Z   script: const r = await exec.getExecOutput('az', ['account', 'show', '--query', 'id', '-o', 'tsv'], { ignoreReturnCode: true, silent: true });
+if (r.exitCode !== 0) { core.setFailed('Unable to read the signed-in Azure subscription.'); return; }
+if (r.stdout.trim().toLowerCase() !== String(process.env.EXPECTED_SUBSCRIPTION).trim().toLowerCase()) {
+  core.setFailed('The signed-in subscription does not match AZURE_SUBSCRIPTION_ID for this environment.'); return;
+}
+core.info('Azure subscription verified (value not printed).');
+
+// Pike naming sheet: <workload> = int-<system>-<entity> | app-<name> | platform-svc | shared-infra
+const workload = String(process.env.TARGET_WORKLOAD || '').trim();
+if (!/^(int-[a-z0-9]+-[a-z0-9]+(-[a-z0-9]+)*|app-[a-z0-9]+(-[a-z0-9]+)*|platform-svc|shared-infra)$/.test(workload)) {
+  core.setFailed(`input.json target.workload must be int-<system>-<entity>, app-<name>, platform-svc or shared-infra in lowercase (found "${workload}").`); return;
+}
+if (!String(process.env.TARGET_LOCATION || '').trim()) { core.setFailed('input.json target.location is empty.'); return; }
+
+// Pike naming sheet: required tags are env, workload, owner, cost-center, data-class.
+// env and workload are added by every module; the other three must be in RESOURCE_TAGS.
+let tags;
+try { tags = JSON.parse(process.env.RESOURCE_TAGS || ''); } catch { core.setFailed('RESOURCE_TAGS must be a JSON object, for example {"owner":"...","cost-center":"...","data-class":"..."}.'); return; }
+const missingTags = ['owner', 'cost-center', 'data-class'].filter(k => !String(tags?.[k] ?? '').trim());
+if (missingTags.length) { core.setFailed(`RESOURCE_TAGS is missing required tag(s): ${missingTags.join(', ')}.`); return; }
+
+// Same pattern as modules/RG/resourcegroup.bicep (rg-<workload>-<env>); the resource group entry verifies they match.
+const rg = `rg-${workload}-${process.env.ENVIRONMENT_NAME}`;
+core.info(`Target resource group: ${rg}`);
+core.setOutput('resource-group', rg);
+
+// Name seed (resource group tag pikeNameSeed): a random GUID created together with the resource group and
+// read back on every later run. Key Vault and Azure OpenAI use it in their name suffix, so a deleted and
+// re-created resource group gets new names instead of colliding with soft-deleted ones.
+//   - group does not exist yet                      -> new seed
+//   - group has the tag                             -> same seed (names do not change)
+//   - group without the tag that already holds a Key Vault or Azure OpenAI account -> no seed (keeps their names)
+//   - group without the tag and without them        -> new seed
+const az = (args) => exec.getExecOutput('az', args, { ignoreReturnCode: true, silent: true });
+const exists = await az(['group', 'exists', '--name', rg]);
+if (exists.exitCode !== 0) { core.setFailed(`Unable to check resource group ${rg}: ${exists.stderr.trim()}`); return; }
+let seed = '';
+if (exists.stdout.trim().toLowerCase() !== 'true') {
+  seed = require('crypto').randomUUID();
+  core.info('Name seed: new (the resource group will be created in this run).');
+} else {
+  const show = await az(['group', 'show', '--name', rg, '--query', 'tags', '-o', 'json']);
+  if (show.exitCode !== 0) { core.setFailed(`Unable to read the tags of ${rg}: ${show.stderr.trim()}`); return; }
+  const current = String((JSON.parse(show.stdout || 'null') || {}).pikeNameSeed || '').trim();
+  if (current) {
+    seed = current;
+    core.info('Name seed: kept from the resource group tag pikeNameSeed (names stay the same).');
+  } else {
+    const held = await az(['resource', 'list', '--resource-group', rg, '--query',
+      "length([?type=='Microsoft.KeyVault/vaults' || type=='Microsoft.CognitiveServices/accounts'])", '-o', 'tsv']);
+    if (held.exitCode !== 0) { core.setFailed(`Unable to list the resources of ${rg}: ${held.stderr.trim()}`); return; }
+    if (Number(held.stdout.trim()) > 0) {
+      core.info('Name seed: none (the resource group already holds a Key Vault or Azure OpenAI account created without a seed; their names stay the same).');
+    } else {
+      seed = require('crypto').randomUUID();
+      core.info('Name seed: new (the resource group has no tag and no Key Vault or Azure OpenAI account yet).');
+    }
+  }
+}
+core.setOutput('name-seed', seed);
+
+2026-12-16T10:18:00.4574100Z   github-token: ***
+2026-12-16T10:18:00.4574731Z   debug: false
+2026-12-16T10:18:00.4575246Z   user-agent: actions/github-script
+2026-12-16T10:18:00.4575897Z   result-encoding: json
+2026-12-16T10:18:00.4576470Z   retries: 0
+2026-12-16T10:18:00.4577013Z   retry-exempt-status-codes: 400,401,403,404,422
+2026-12-16T10:18:00.4577719Z env:
+2026-12-16T10:18:00.4578416Z   EXPECTED_SUBSCRIPTION: ***
+2026-12-16T10:18:00.4579035Z   ENVIRONMENT_NAME: dev
+2026-12-16T10:18:00.4579610Z   TARGET_WORKLOAD: shared-infra
+2026-12-16T10:18:00.4580225Z   TARGET_LOCATION: eastus
+2026-12-16T10:18:00.4581379Z   RESOURCE_TAGS: {
+  "owner": "Infra",
+  "cost-center": "CC-001",
+  "data-class": "DC-002",
+  "ManagedBy": "Bicep"
+}
+2026-12-16T10:18:00.4582623Z ##[endgroup]
+2026-12-16T10:18:02.3332502Z Azure subscription verified (value not printed).
+2026-12-16T10:18:02.3555233Z Target resource group: rg-shared-infra-dev
+2026-12-16T10:18:04.1666302Z Name seed: new (the resource group will be created in this run).
+2026-12-16T10:18:04.4046244Z Post job cleanup.
+2026-12-16T10:18:04.6617479Z Clearing azure cli accounts from the local cache.
+2026-12-16T10:18:04.6636542Z [command]C:\Windows\system32\cmd.exe /D /S /C ""C:\Program Files\Microsoft SDKs\Azure\CLI2\wbin\az.cmd" account clear"
+2026-12-16T10:18:05.9594629Z Evaluate and set job outputs
+2026-12-16T10:18:05.9606995Z Set output 'resource-group'
+2026-12-16T10:18:05.9610565Z Set output 'name-seed'
+2026-12-16T10:18:05.9613251Z Cleaning up orphan processes
+2026-12-16T10:18:06.1164465Z Terminate orphan process: pid (2328) (python)
+2026-12-16T10:18:06.1984497Z Terminate orphan process: pid (6736) (conhost)
+2026-12-16T10:18:06.2122810Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/github-script@v7, azure/login@v2. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

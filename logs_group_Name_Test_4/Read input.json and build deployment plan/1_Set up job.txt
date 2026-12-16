@@ -1,0 +1,16 @@
+﻿2026-12-16T10:17:11.7297214Z Current runner version: '2.338.2'
+2026-12-16T10:17:11.7316146Z Runner name: 'azuv-ghrunner01'
+2026-12-16T10:17:11.7317356Z Runner group name: 'default'
+2026-12-16T10:17:11.7318515Z Machine name: 'azuv-ghrunner01'
+2026-12-16T10:17:11.7322643Z ##[group]GITHUB_TOKEN Permissions
+2026-12-16T10:17:11.7326874Z Contents: read
+2026-12-16T10:17:11.7327729Z Metadata: read
+2026-12-16T10:17:11.7328452Z ##[endgroup]
+2026-12-16T10:17:11.7331437Z Secret source: Actions
+2026-12-16T10:17:11.7332716Z Cache mode: write
+2026-12-16T10:17:11.7333597Z Prepare workflow directory
+2026-12-16T10:17:11.8398541Z Prepare all required actions
+2026-12-16T10:17:11.8499332Z Getting action download info
+2026-12-16T10:17:12.2546200Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-16T10:17:12.6611736Z Download action repository 'actions/github-script@v7' (SHA:f28e40c7f34bde8b3046d885e986cb6290c5673b)
+2026-12-16T10:17:13.0491465Z Complete job name: Read input.json and build deployment plan
