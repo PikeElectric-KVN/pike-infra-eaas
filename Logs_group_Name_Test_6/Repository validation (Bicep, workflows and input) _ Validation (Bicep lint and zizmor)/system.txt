@@ -1,0 +1,13 @@
+2026-12-16T17:11:07.0360000Z Evaluating prechecks.if
+2026-12-16T17:11:07.0360000Z Evaluating: success()
+2026-12-16T17:11:07.0360000Z Result: true
+2026-12-16T17:11:07.0360000Z Evaluating prechecks.validate.if
+2026-12-16T17:11:07.0360000Z Evaluating: success()
+2026-12-16T17:11:07.0360000Z Result: true
+2026-12-16T17:11:07.1290000Z Requested labels: self-hosted, X64, Windows
+2026-12-16T17:11:07.1290000Z Job defined at: PikeElectric/pike-infra-eaas/.github/workflows/validate-workflows.yml@refs/heads/dev
+2026-12-16T17:11:07.1290000Z Reusable workflow chain:
+2026-12-16T17:11:07.1290000Z PikeElectric/pike-infra-eaas/.github/workflows/deploy.yml@refs/heads/dev (9423d88627da40ed17c5776fc13f7fdef543bf5e)
+2026-12-16T17:11:07.1290000Z -> PikeElectric/pike-infra-eaas/.github/workflows/validate-workflows.yml@refs/heads/dev (9423d88627da40ed17c5776fc13f7fdef543bf5e)
+2026-12-16T17:11:07.1290000Z Waiting for a runner to pick up this job...
+2026-12-16T17:11:07.2500000Z Job is about to start running on the runner: 

@@ -1,0 +1,7 @@
+2026-12-16T17:13:22.5780000Z Evaluating plan.if
+2026-12-16T17:13:22.5780000Z Evaluating: success()
+2026-12-16T17:13:22.5780000Z Result: true
+2026-12-16T17:13:22.7060000Z Requested labels: self-hosted, X64, Windows
+2026-12-16T17:13:22.7060000Z Job defined at: PikeElectric/pike-infra-eaas/.github/workflows/deploy.yml@refs/heads/dev
+2026-12-16T17:13:22.7060000Z Waiting for a runner to pick up this job...
+2026-12-16T17:13:22.7140000Z Job is about to start running on the runner: 
