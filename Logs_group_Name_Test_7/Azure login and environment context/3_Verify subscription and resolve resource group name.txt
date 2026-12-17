@@ -1,0 +1,92 @@
+﻿2026-12-17T13:46:40.7186488Z ##[group]Run actions/github-script@v7
+2026-12-17T13:46:40.7187559Z with:
+2026-12-17T13:46:40.7225541Z   script: const r = await exec.getExecOutput('az', ['account', 'show', '--query', 'id', '-o', 'tsv'], { ignoreReturnCode: true, silent: true });
+if (r.exitCode !== 0) { core.setFailed('Unable to read the signed-in Azure subscription.'); return; }
+if (r.stdout.trim().toLowerCase() !== String(process.env.EXPECTED_SUBSCRIPTION).trim().toLowerCase()) {
+  core.setFailed('The signed-in subscription does not match AZURE_SUBSCRIPTION_ID for this environment.'); return;
+}
+core.info('Azure subscription verified (value not printed).');
+
+// Pike naming sheet: <workload> = int-<system>-<entity> | app-<name> | platform-svc | shared-infra
+const workload = String(process.env.TARGET_WORKLOAD || '').trim();
+if (!/^(int-[a-z0-9]+-[a-z0-9]+(-[a-z0-9]+)*|app-[a-z0-9]+(-[a-z0-9]+)*|platform-svc|shared-infra)$/.test(workload)) {
+  core.setFailed(`input.json target.workload must be int-<system>-<entity>, app-<name>, platform-svc or shared-infra in lowercase (found "${workload}").`); return;
+}
+if (!String(process.env.TARGET_LOCATION || '').trim()) { core.setFailed('input.json target.location is empty.'); return; }
+
+// Pike naming sheet: required tags are env, workload, owner, cost-center, data-class.
+// env and workload are added by every module; the other three must be in RESOURCE_TAGS.
+let tags;
+try { tags = JSON.parse(process.env.RESOURCE_TAGS || ''); } catch { core.setFailed('RESOURCE_TAGS must be a JSON object, for example {"owner":"...","cost-center":"...","data-class":"..."}.'); return; }
+const missingTags = ['owner', 'cost-center', 'data-class'].filter(k => !String(tags?.[k] ?? '').trim());
+if (missingTags.length) { core.setFailed(`RESOURCE_TAGS is missing required tag(s): ${missingTags.join(', ')}.`); return; }
+
+// Same pattern as modules/RG/resourcegroup.bicep (rg-<workload>-<env>); the resource group entry verifies they match.
+const rg = `rg-${workload}-${process.env.ENVIRONMENT_NAME}`;
+core.info(`Target resource group: ${rg}`);
+core.setOutput('resource-group', rg);
+
+// Name seed (resource group tag pikeNameSeed): a random GUID created together with the resource group and
+// read back on every later run. Key Vault and Azure OpenAI use it in their name suffix, so a deleted and
+// re-created resource group gets new names instead of colliding with soft-deleted ones.
+//   - group does not exist yet                      -> new seed
+//   - group has the tag                             -> same seed (names do not change)
+//   - group without the tag that already holds a Key Vault or Azure OpenAI account -> no seed (keeps their names)
+//   - group without the tag and without them        -> new seed
+// A drift check never creates a seed: it compares with the existing tag, or with no tag at all.
+const drift = String(process.env.OPERATION || 'deploy').trim().toLowerCase() === 'drift';
+const az = (args) => exec.getExecOutput('az', args, { ignoreReturnCode: true, silent: true });
+const exists = await az(['group', 'exists', '--name', rg]);
+if (exists.exitCode !== 0) { core.setFailed(`Unable to check resource group ${rg}: ${exists.stderr.trim()}`); return; }
+let seed = '';
+if (exists.stdout.trim().toLowerCase() !== 'true') {
+  if (drift) core.info('Name seed: none (drift check; the resource group does not exist and is reported Missing).');
+  else {
+    seed = require('crypto').randomUUID();
+    core.info('Name seed: new (the resource group will be created in this run).');
+  }
+} else {
+  const show = await az(['group', 'show', '--name', rg, '--query', 'tags', '-o', 'json']);
+  if (show.exitCode !== 0) { core.setFailed(`Unable to read the tags of ${rg}: ${show.stderr.trim()}`); return; }
+  const current = String((JSON.parse(show.stdout || 'null') || {}).pikeNameSeed || '').trim();
+  if (current) {
+    seed = current;
+    core.info('Name seed: kept from the resource group tag pikeNameSeed (names stay the same).');
+  } else if (drift) {
+    core.info('Name seed: none (drift check; the resource group has no pikeNameSeed tag).');
+  } else {
+    const held = await az(['resource', 'list', '--resource-group', rg, '--query',
+      "length([?type=='Microsoft.KeyVault/vaults' || type=='Microsoft.CognitiveServices/accounts'])", '-o', 'tsv']);
+    if (held.exitCode !== 0) { core.setFailed(`Unable to list the resources of ${rg}: ${held.stderr.trim()}`); return; }
+    if (Number(held.stdout.trim()) > 0) {
+      core.info('Name seed: none (the resource group already holds a Key Vault or Azure OpenAI account created without a seed; their names stay the same).');
+    } else {
+      seed = require('crypto').randomUUID();
+      core.info('Name seed: new (the resource group has no tag and no Key Vault or Azure OpenAI account yet).');
+    }
+  }
+}
+core.setOutput('name-seed', seed);
+
+2026-12-17T13:46:40.7279281Z   github-token: ***
+2026-12-17T13:46:40.7280217Z   debug: false
+2026-12-17T13:46:40.7280801Z   user-agent: actions/github-script
+2026-12-17T13:46:40.7281513Z   result-encoding: json
+2026-12-17T13:46:40.7282077Z   retries: 0
+2026-12-17T13:46:40.7282679Z   retry-exempt-status-codes: 400,401,403,404,422
+2026-12-17T13:46:40.7283600Z env:
+2026-12-17T13:46:40.7284461Z   EXPECTED_SUBSCRIPTION: ***
+2026-12-17T13:46:40.7285105Z   ENVIRONMENT_NAME: dev
+2026-12-17T13:46:40.7285787Z   TARGET_WORKLOAD: shared-infra
+2026-12-17T13:46:40.7286482Z   TARGET_LOCATION: eastus
+2026-12-17T13:46:40.7287774Z   RESOURCE_TAGS: {
+  "owner": "Infra",
+  "cost-center": "CC-001",
+  "data-class": "DC-002",
+  "ManagedBy": "Bicep"
+}
+2026-12-17T13:46:40.7289258Z   OPERATION: deploy
+2026-12-17T13:46:40.7292268Z ##[endgroup]
+2026-12-17T13:46:42.7136073Z Azure subscription verified (value not printed).
+2026-12-17T13:46:42.7813010Z Target resource group: rg-shared-infra-dev
+2026-12-17T13:46:44.8059189Z Name seed: new (the resource group will be created in this run).

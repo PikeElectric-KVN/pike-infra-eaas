@@ -1,0 +1,24 @@
+﻿2026-12-17T14:13:43.7500431Z ##[group]Run actions/upload-artifact@v4
+2026-12-17T14:13:43.7501917Z with:
+2026-12-17T14:13:43.7502780Z   name: PIKE-Deployment-Inventory-50066814250
+2026-12-17T14:13:43.7504082Z   path: artifacts/deployment-inventory-50066814250.csv
+2026-12-17T14:13:43.7505192Z   if-no-files-found: warn
+2026-12-17T14:13:43.7506035Z   retention-days: 30
+2026-12-17T14:13:43.7506941Z   overwrite: true
+2026-12-17T14:13:43.7507770Z   compression-level: 6
+2026-12-17T14:13:43.7508594Z   include-hidden-files: false
+2026-12-17T14:13:43.7509651Z ##[endgroup]
+2026-12-17T14:13:44.5319273Z (node:3064) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-17T14:13:44.5325202Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-17T14:13:44.8365238Z (node:3064) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-12-17T14:13:44.8370349Z With the provided path, there will be 1 file uploaded
+2026-12-17T14:13:45.2408880Z Artifact name is valid!
+2026-12-17T14:13:45.2410225Z Root directory input is valid!
+2026-12-17T14:13:45.2429725Z Beginning upload of artifact content to blob storage
+2026-12-17T14:13:45.2432551Z Uploaded bytes 1640
+2026-12-17T14:13:45.2433712Z Finished uploading artifact content to blob storage!
+2026-12-17T14:13:45.2435659Z SHA256 digest of uploaded artifact zip is fcddc1e06e22b7dd695c93c3681a51f01c3ac28be0221eb18b5f3169bb39391d
+2026-12-17T14:13:45.2437512Z Finalizing artifact upload
+2026-12-17T14:13:45.2442775Z Artifact PIKE-Deployment-Inventory-50066814250.zip successfully finalized. Artifact ID 17125272749
+2026-12-17T14:13:45.2445623Z Artifact PIKE-Deployment-Inventory-50066814250 has been successfully uploaded! Final size is 1640 bytes. Artifact ID is 17125272749
+2026-12-17T14:13:45.2448478Z Artifact download URL: https://github.com/PikeElectric/pike-infra-eaas/actions/runs/50066814250/artifacts/17125272749

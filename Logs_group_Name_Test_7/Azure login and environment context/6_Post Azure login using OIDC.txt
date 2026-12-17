@@ -1,0 +1,3 @@
+﻿2026-12-17T13:46:44.9643884Z Post job cleanup.
+2026-12-17T13:46:45.4415127Z Clearing azure cli accounts from the local cache.
+2026-12-17T13:46:45.4518011Z [command]C:\Windows\system32\cmd.exe /D /S /C ""C:\Program Files\Microsoft SDKs\Azure\CLI2\wbin\az.cmd" account clear"

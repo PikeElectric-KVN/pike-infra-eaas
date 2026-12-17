@@ -1,0 +1,230 @@
+﻿2026-12-17T14:13:39.2792997Z Current runner version: '2.338.2'
+2026-12-17T14:13:39.2806754Z Runner name: 'azuv-ghrunner01'
+2026-12-17T14:13:39.2808747Z Runner group name: 'default'
+2026-12-17T14:13:39.2809918Z Machine name: 'azuv-ghrunner01'
+2026-12-17T14:13:39.2814117Z ##[group]GITHUB_TOKEN Permissions
+2026-12-17T14:13:39.2818728Z Contents: read
+2026-12-17T14:13:39.2819494Z Metadata: read
+2026-12-17T14:13:39.2820232Z ##[endgroup]
+2026-12-17T14:13:39.2823243Z Secret source: Actions
+2026-12-17T14:13:39.2824469Z Cache mode: write
+2026-12-17T14:13:39.2825377Z Prepare workflow directory
+2026-12-17T14:13:39.3822390Z Prepare all required actions
+2026-12-17T14:13:39.3931624Z Getting action download info
+2026-12-17T14:13:40.7958443Z Download action repository 'actions/github-script@v7' (SHA:f28e40c7f34bde8b3046d885e986cb6290c5673b)
+2026-12-17T14:13:41.2806538Z Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+2026-12-17T14:13:42.6149376Z Complete job name: Deployment inventory CSV
+2026-12-17T14:13:42.8016234Z ##[group]Run actions/github-script@v7
+2026-12-17T14:13:42.8018385Z with:
+2026-12-17T14:13:42.8179978Z   script: const fs = require('fs');
+const drift = String(process.env.OPERATION || 'deploy').trim().toLowerCase() === 'drift';
+const needs = JSON.parse(process.env.NEEDS_JSON || '{}');
+const planOut = needs.plan?.outputs || {};
+const environment = planOut.environment || '';
+const resourceGroup = needs.context?.outputs?.['resource-group'] || '';
+const runId = String(context.runId);
+const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+
+let plan = [], results = [];
+try { plan = JSON.parse(planOut['deploy-plan'] || '[]'); } catch { plan = []; }
+try { results = JSON.parse(needs.deploy?.outputs?.['results-json'] || '[]'); } catch { results = []; }
+const resultByKey = Object.fromEntries(results.map(r => [r.key, r]));
+
+const J = (v) => (v === undefined || v === null) ? '' : (typeof v === 'string' ? v : JSON.stringify(v));
+const vmReport = p => ({ sku: J(p.vmSize), size: (p.osDiskSizeGB !== undefined ? `OS disk ${p.osDiskSizeGB} GB ${p.osDiskStorageAccountType}` : '') + (p.backupVaultName ? `; backup ${p.backupVaultName}/${p.backupPolicyName}` : ''), image: J(p.imageReference), public: 'Private NIC only' });
+const backupReport = p => ({ sku: p.policyType ? `RS0 Standard / ${p.policyType} policy` : '', public: J(p.publicNetworkAccess ?? 'Enabled'),
+  size: p.storageRedundancy ? `${p.storageRedundancy}; daily ${p.scheduleTime} ${p.timeZone}; keep ${p.dailyRetentionDays}d/${p.weeklyRetentionWeeks ?? 0}w/${p.monthlyRetentionMonths ?? 0}m/${p.yearlyRetentionYears ?? 0}y; instant restore ${p.instantRestoreDays}d` : '' });
+const caReport = p => {
+  const a = p.app || {}, c = Array.isArray(a.containers) ? a.containers : [], ing = a.ingress || {};
+  const on = Object.keys(ing).length > 0 && ing.enabled !== false;
+  return { sku: J(a.workloadProfileName || 'Consumption'),
+    size: c.map(x => `${x.name}: ${x.resources?.cpu ?? '?'} vCPU / ${x.resources?.memory ?? '?'}`).join('; ') + (a.scale ? `; replicas ${a.scale.minReplicas ?? 0}-${a.scale.maxReplicas ?? 10}` : ''),
+    image: c.map(x => x.image).join('; '), public: on ? (ing.external ? 'External ingress' : 'Internal ingress') : 'No ingress' };
+};
+const REPORT = {
+  resourceGroup: p => ({}),
+  networkSecurityGroup: p => ({}),
+  routeTable: p => ({}),
+  virtualNetwork: p => ({ size: J(p.addressPrefixes) }),
+  subnet: p => ({ size: J(p.addressPrefix) }),
+  applicationGatewaySubnet: p => ({ size: J(p.subnetAddressPrefix) }),
+  loadBalancer: p => ({ sku: J(p.skuName), size: J(p.skuTier) }),
+  applicationGateway: p => ({ sku: J(p.skuName), size: p.minCapacity !== undefined ? `autoscale ${p.minCapacity}-${p.maxCapacity}` : '', public: 'Public + private frontends' }),
+  keyVault: p => ({ sku: J(p.skuName), public: J(p.publicNetworkAccess) }),
+  storageAccount: p => ({ sku: J(p.skuName), size: p.kind ? `${p.kind} / ${p.accessTier}` : '', public: J(p.publicNetworkAccess) }),
+  sqlDatabase: p => ({ sku: J(p.databaseSkuName), size: p.databaseSkuTier ? `${p.databaseSkuTier} / capacity ${p.databaseCapacity} / ${p.databaseMaxSizeGB} GB` : '', image: p.sqlServerVersion ? `SQL ${p.sqlServerVersion}` : '', public: J(p.publicNetworkAccess) }),
+  openAi: p => ({ sku: J(p.skuName), public: J(p.publicNetworkAccess) }),
+  frontDoor: p => ({ sku: J(p.skuName), public: `Public edge${p.deployWaf ? ' + WAF' : ''}${p.deployEndpoint === false ? ' (no endpoint)' : ''}`,
+    size: `${(p.originGroups || []).length} origin group(s), ${(p.routes || []).length} route(s), ${(p.customDomains || []).length} custom domain(s)` }),
+  vmBackup: backupReport, vmWindows: vmReport, vmLinux: vmReport, vmWindowsSql: vmReport,
+  postgresql: p => ({ sku: J(p.skuName), size: p.skuTier ? `${p.skuTier} / ${p.storageSizeGB} GB` : '', image: p.version ? `PostgreSQL ${p.version}` : '', public: 'Disabled (VNet integration)' }),
+  appService: p => ({ sku: J(p.skuName), size: p.capacity !== undefined ? `${p.capacity} instance(s)${p.zoneRedundant ? ', zone-redundant' : ''}` : '', image: J(p.linuxFxVersion), public: J(p.publicNetworkAccess) }),
+  logAnalyticsWorkspace: p => ({ sku: J(p.skuName) + (p.capacityReservationLevel ? ` ${p.capacityReservationLevel} GB/day` : ''),
+    size: p.retentionInDays !== undefined ? `retention ${p.retentionInDays}d; daily cap ${p.dailyQuotaGb === -1 ? 'none' : p.dailyQuotaGb + ' GB'}` : '',
+    public: p.publicNetworkAccessForIngestion ? `ingestion ${p.publicNetworkAccessForIngestion} / query ${p.publicNetworkAccessForQuery}` : '' }),
+  serviceBus: p => ({ sku: J(p.skuName) + (p.skuName === 'Premium' ? ` ${p.capacity ?? 1} MU${p.zoneRedundant ? ', zone-redundant' : ''}` : ''),
+    size: `${(p.queues || []).length} queue(s), ${(p.topics || []).length} topic(s), ${(p.grants || []).length} grant(s)`,
+    public: `${J(p.publicNetworkAccess)}${p.privateEndpointSubnetId ? ' + private endpoint' : ''}` }),
+  natGateway: p => ({ sku: 'Standard', size: `idle timeout ${p.idleTimeoutInMinutes ?? 4} min${(p.publicIpZones || []).length ? `; IP zones ${p.publicIpZones.join(',')}` : ''}`, public: 'Outbound only' }),
+  dataFactory: p => ({ sku: 'V2', size: `${p.managedVirtualNetwork === false ? 'no managed VNet' : 'managed VNet'}${p.dataLakeStorageAccountName ? `; lake ${p.dataLakeStorageAccountName}` : ''}`,
+    public: `${J(p.publicNetworkAccess)}${p.privateEndpointSubnetId ? ' + private endpoints' : ''}` }),
+  databricks: p => ({ sku: J(p.skuName), size: p.hostSubnetAddressPrefix ? `VNet injection ${p.hostSubnetAddressPrefix} + ${p.containerSubnetAddressPrefix}` : 'Databricks-managed VNet',
+    public: `${J(p.publicNetworkAccess)}${p.noPublicIp === false ? '' : '; no public IP on clusters'}` }),
+  eventGrid: p => ({ sku: 'Basic', size: J(p.inputSchema || 'EventGridSchema') + `; ${(p.grants || []).length} grant(s)`,
+    public: `${J(p.publicNetworkAccess)}${(p.allowedIpRanges || []).length ? ` (${p.allowedIpRanges.length} IP rule(s))` : ''}${p.privateEndpointSubnetId ? ' + private endpoint' : ''}` }),
+  redis: p => ({ sku: J(p.skuName), size: `${p.highAvailability ? 'high availability' : 'no HA'}; ${J(p.evictionPolicy || 'VolatileLRU')}`,
+    public: `${J(p.publicNetworkAccess)}${p.privateEndpointSubnetId ? ' + private endpoint' : ''}` }),
+  applicationInsights: p => ({ sku: 'Workspace-based', size: p.samplingPercentage !== undefined ? `sampling ${p.samplingPercentage}%${p.connectAppService ? '; App Service connected' : ''}` : '',
+    public: p.publicNetworkAccessForIngestion ? `ingestion ${p.publicNetworkAccessForIngestion} / query ${p.publicNetworkAccessForQuery}` : '' }),
+  containerRegistry: p => ({ sku: J(p.skuName), size: p.zoneRedundancy ? 'zone-redundant' : '', public: `${J(p.publicNetworkAccess)}${p.privateEndpoint?.enabled ? ' + private endpoint' : ''}` }),
+  containerAppsEnvironment: p => ({ sku: (p.workloadProfiles || []).map(w => w.workloadProfileType).join(', '), size: J(p.subnetAddressPrefix) + (p.zoneRedundant ? ', zone-redundant' : ''),
+    public: p.internal ? 'Internal (VNet only)' : `${J(p.publicNetworkAccess)}${p.privateEndpoint?.enabled ? ' + private endpoint' : ''}` }),
+  containerAppPostgresql: caReport, containerAppBackend: caReport, containerAppFrontend: caReport, containerAppRuntime: caReport,
+  bastion: p => ({ sku: J(p.skuName),
+    size: p.skuName === 'Developer' ? 'shared (no subnet)' : `${['Standard', 'Premium'].includes(p.skuName) ? `${p.scaleUnits ?? 2} scale unit(s)` : '2 instances'}${p.subnetAddressPrefix ? `; AzureBastionSubnet ${p.subnetAddressPrefix}` : '; existing AzureBastionSubnet'}`,
+    image: p.virtualNetworkResourceId ? `VNet ${String(p.virtualNetworkResourceId).split('/').pop()}` : `VNet vnet-pike-${p.environmentName}`,
+    public: p.skuName === 'Developer' ? 'Developer (shared, no public IP)' : (p.skuName === 'Premium' && p.enablePrivateOnly ? 'Private only (no public IP)' : `Public IP pip-bas-pike-${p.environmentName}`) }),
+  logicApp: p => ({ sku: 'Consumption', size: `${J(p.state)}; identity ${J(p.identityType ?? 'SystemAssigned')}`,
+    public: (p.allowedCallerIpRanges || []).length ? `Triggers from ${p.allowedCallerIpRanges.length} IP range(s)` : 'Triggers from other Logic Apps only' }),
+  dataLake: p => ({ sku: J(p.skuName), size: `ADLS Gen2 (HNS)${p.accessTier ? ` / ${p.accessTier}` : ''}; ${(p.fileSystems || []).length} file system(s); ${(p.grants || []).length} grant(s)`,
+    public: `${J(p.publicNetworkAccess)}${p.publicNetworkAccess === 'Enabled' ? ` (default ${p.networkDefaultAction ?? 'Deny'}, ${(p.allowedIpRanges || []).length} IP rule(s))` : ''}${p.privateEndpointSubnetId ? ' + private endpoints blob/dfs' : ''}` }),
+  communicationServices: p => ({ sku: 'Pay as you go', size: `data location ${J(p.dataLocation)}${p.deployEmailService ? `; email${p.azureManagedDomain === false ? '' : ' + Azure-managed domain'}${p.customDomainName ? ` + ${p.customDomainName}${p.linkCustomDomain ? '' : ' (not linked)'}` : ''}` : ''}; ${(p.grants || []).length} sender grant(s)`,
+    public: `${p.disableLocalAuth === false ? 'Keys + Entra ID' : 'Entra ID only'}; no private endpoint` }),
+  powerBiEmbedded: p => ({ sku: J(p.skuName), size: `Gen2; ${(p.administrators || []).length} capacity admin(s)`, public: 'Power BI service endpoint (no Azure network setting)' }),
+  fabricCapacity: p => ({ sku: J(p.skuName), size: `${(p.administrators || []).length} capacity admin(s)`, public: 'Fabric service endpoint (no Azure network setting)' }),
+  // Values the workflow did not pass are the module defaults (shown with ??).
+  aks: p => ({ sku: p.skuTier ? `${p.skuTier} tier` : '',
+    size: p.systemNodeVmSize ? `system ${p.systemNodeVmSize} x ${p.systemNodeMinCount ?? 1}-${p.systemNodeMaxCount ?? 3}${(p.userNodePools || []).length ? `; ${p.userNodePools.length} user pool(s)` : ''}; ${p.networkDataplane ?? 'cilium'} overlay, outbound ${p.outboundType ?? 'loadBalancer'}` : '',
+    image: `Kubernetes ${p.kubernetesVersion || 'AKS default'}; upgrades ${p.upgradeChannel ?? 'patch'} / ${p.nodeOsUpgradeChannel ?? 'NodeImage'}`,
+    public: p.privateCluster ? 'Private API server' : `Public API server${(p.authorizedIpRanges || []).length ? ` (${p.authorizedIpRanges.length} authorized range(s))` : ' (any source; Entra ID sign-in)'}` }),
+  functionApp: p => ({ sku: 'Flex Consumption (FC1)',
+    size: `${p.instanceMemoryMB ?? 2048} MB; up to ${p.maximumInstanceCount ?? 40} instance(s)${(p.alwaysReady || []).length ? `; ${p.alwaysReady.reduce((n, r) => n + (r.instanceCount || 0), 0)} always ready` : ''}${p.zoneRedundant ? '; zone-redundant' : ''}`,
+    image: p.runtimeName ? `${p.runtimeName} ${p.runtimeVersion}` : '',
+    public: `${J(p.publicNetworkAccess ?? 'Enabled')}${(p.publicNetworkAccess ?? 'Enabled') === 'Enabled' ? ` (${(p.allowedIpRanges || []).length} allowed IP range(s))` : ''}${p.subnetId || p.subnetAddressPrefix ? ' + VNet integration' : ''}` }),
+  monitorAlerts: p => ({ sku: p.deployActionGroup === false ? 'Existing action groups only' : `Action group, ${(p.emailReceivers || []).length} email receiver(s)`,
+    size: `${(p.metricAlerts || []).length} metric, ${(p.logAlerts || []).length} log search, ${(p.activityLogAlerts || []).length} activity log rule(s)`, public: 'Not applicable' }),
+  driftDetection: p => ({ sku: 'User-assigned identity', size: `Reader on the ${p.readerScope ?? 'resourceGroup'}; What-If Operator on the subscription`, public: 'GitHub Actions OIDC (no client secret)' })
+};
+
+const deployJob = needs.deploy;
+const statusOf = (r, job = deployJob) => {
+  if (r) return [r.status, r.error || ''];
+  if (!job || job.result === 'skipped') return ['Skipped', 'Deploy job did not run (input validation or the environment context job failed).'];
+  if (job.result === 'cancelled') return ['Cancelled', 'Run was cancelled.'];
+  return ['NotRun', 'Not attempted: the deploy job stopped before this entry (for example Azure login failed). See the deploy job log.'];
+};
+
+const rows = [];
+for (const e of plan) {
+  const r = resultByKey[e.key];
+  const [status, error] = statusOf(r);
+  const params = r?.parameters || {};
+  const rep = (REPORT[e.key] || (() => ({})))(params);
+  rows.push({
+    run_id: runId, timestamp_utc: now, environment, subscription_id: '',
+    resource_type: e.type, module_name: e.moduleName, resource_name: r?.resourceName || '',
+    resource_group: e.key === 'resourceGroup' ? (r?.resourceName || resourceGroup) : resourceGroup,
+    location: J(params.location), sku: rep.sku || '', size_or_tier: rep.size || '', image_or_runtime: rep.image || '',
+    public_access: rep.public || '', deployment_status: status, resource_id: r?.resourceId || '', error_summary: error,
+    plan_reason: e.reason || ''
+  });
+}
+
+const access = needs['access-management'];
+for (const [key, label, type] of [['rbac', 'RBAC role assignment', 'Microsoft.Authorization/roleAssignments'], ['pim', 'PIM eligibility request', 'Microsoft.Authorization/roleEligibilityScheduleRequests']]) {
+  if (planOut[key] !== 'yes') continue;
+  let status, error;
+  if (!access || access.result === 'skipped') { status = 'Skipped'; error = 'Access management did not run (prerequisite not met).'; }
+  else if (access.result === 'cancelled') { status = 'Cancelled'; error = 'Run was cancelled.'; }
+  else { status = access.outputs?.[`${key}-status`] || 'Failed'; error = access.outputs?.[`${key}-error`] || (status === 'Failed' ? 'See the access-management job log.' : ''); }
+  rows.push({
+    run_id: runId, timestamp_utc: now, environment, subscription_id: '',
+    resource_type: type, module_name: label, resource_name: access?.outputs?.[`${key}-name`] || '',
+    resource_group: resourceGroup, location: '', sku: '', size_or_tier: '', image_or_runtime: '', public_access: '',
+    deployment_status: status, resource_id: access?.outputs?.[`${key}-id`] || '', error_summary: error,
+    plan_reason: 'Requested in input.json'
+  });
+}
+
+const columns = ['run_id', 'timestamp_utc', 'environment', 'subscription_id', 'resource_type', 'module_name', 'resource_name',
+  'resource_group', 'location', 'sku', 'size_or_tier', 'image_or_runtime', 'public_access', 'deployment_status', 'resource_id', 'error_summary', 'plan_reason'];
+const esc = (v) => '"' + String(v ?? '').replace(/\/subscriptions\/[0-9a-fA-F-]{36}/g, '/subscriptions/***').replace(/"/g, '""') + '"';
+const csv = [columns.map(esc).join(','), ...rows.map(r => columns.map(c => esc(r[c])).join(','))].join('\r\n') + '\r\n';
+fs.mkdirSync('artifacts', { recursive: true });
+const file = `artifacts/${drift ? 'drift-report' : 'deployment-inventory'}-${runId}.csv`;
+fs.writeFileSync(file, csv, 'utf8');
+core.info(`Wrote ${file} with ${rows.length} row(s).`);
+
+const md = rows.map(r => `| ${r.module_name} | \`${r.resource_name}\` | ${r.deployment_status} | ${r.plan_reason} | ${r.error_summary.replace(/\|/g, '/')} |`);
+await core.summary.addRaw(`## ${drift ? 'Drift report (What-If only; nothing was changed)' : 'Deployment inventory'}\n\n| Module | Resource | Status | Why in plan | Detail |\n|---|---|---|---|---|\n${md.join('\n')}\n`).write();
+
+2026-12-17T14:13:42.8324773Z   github-token: ***
+2026-12-17T14:13:42.8325994Z   debug: false
+2026-12-17T14:13:42.8326910Z   user-agent: actions/github-script
+2026-12-17T14:13:42.8327966Z   result-encoding: json
+2026-12-17T14:13:42.8329009Z   retries: 0
+2026-12-17T14:13:42.8330926Z   retry-exempt-status-codes: 400,401,403,404,422
+2026-12-17T14:13:42.8333638Z env:
+2026-12-17T14:13:42.8509453Z   NEEDS_JSON: {
+  "plan": {
+    "result": "success",
+    "outputs": {
+      "location": "eastus",
+      "deploy-plan": "[{\"key\":\"resourceGroup\",\"label\":\"Resource Group\",\"template\":\"modules/RG/resourcegroup.bicep\",\"scope\":\"subscription\",\"type\":\"Microsoft.Resources/resourceGroups\",\"moduleName\":\"modules/RG/resourcegroup.bicep\",\"deploymentName\":\"pike-rg-50066814250-1\",\"values\":{\"environmentName\":\"dev\",\"workload\":\"shared-infra\",\"location\":\"eastus\"},\"variables\":{\"tags\":\"RESOURCE_TAGS\"},\"secrets\":{},\"optionalVariables\":{},\"optionalSecrets\":{},\"applyWhenSecretsSet\":false,\"optionalJsonVariable\":\"\",\"imageImportsVariable\":\"\",\"skipIfExistsType\":\"\",\"expectedName\":\"rg-shared-infra-dev\",\"dependsOn\":[],\"orderedAfter\":[],\"conditionalDependsOn\":{},\"requiredBy\":[{\"key\":\"virtualNetwork\",\"label\":\"Virtual Network\",\"condition\":null},{\"key\":\"bastion\",\"label\":\"Azure Bastion\",\"condition\":null},{\"key\":\"functionApp\",\"label\":\"Function App (Flex Consumption)\",\"condition\":null},{\"key\":\"aks\",\"label\":\"Azure Kubernetes Service\",\"condition\":null},{\"key\":\"monitorAlerts\",\"label\":\"Azure Monitor Alerts\",\"condition\":null},{\"key\":\"driftDetection\",\"label\":\"Drift Detection identity\",\"condition\":null}],\"reason\":\"Prerequisite of bastion (added automatically)\",\"autoAdded\":true,\"githubEnvironment\":\"dev\"},{\"key\":\"virtualNetwork\",\"label\":\"Virtual Network\",\"template\":\"modules/networking/vnet.bicep\",\"scope\":\"resourceGroup\",\"type\":\"Microsoft.Network/virtualNetworks\",\"moduleName\":\"modules/networking/vnet.bicep\",\"deploymentName\":\"pike-vnet-50066814250-1\",\"values\":{\"environmentName\":\"dev\",\"workload\":\"shared-infra\",\"location\":\"eastus\"},\"variables\":{\"addressPrefixes\":\"VNET_ADDRESS_PREFIXES\",\"dnsServers\":\"VNET_DNS_SERVERS\",\"tags\":\"RESOURCE_TAGS\"},\"secrets\":{},\"optionalVariables\":{},\"optionalSecrets\":{},\"applyWhenSecretsSet\":false,\"optionalJsonVariable\":\"\",\"imageImportsVariable\":\"\",\"skipIfExistsType\":\"Microsoft.Network/virtualNetworks\",\"expectedName\":\"\",\"dependsOn\":[\"resourceGroup\"],\"orderedAfter\":[],\"conditionalDependsOn\":{},\"requiredBy\":[{\"key\":\"bastion\",\"label\":\"Azure Bastion\",\"condition\":{\"unlessSet\":[\"BASTION_VIRTUAL_NETWORK_RESOURCE_ID\"]}},{\"key\":\"functionApp\",\"label\":\"Function App (Flex Consumption)\",\"condition\":{\"onlyIfSet\":[\"FUNCTION_APP_SUBNET_ADDRESS_PREFIX\"],\"unlessSet\":[\"FUNCTION_APP_SUBNET_ID\"]}},{\"key\":\"aks\",\"label\":\"Azure Kubernetes Service\",\"condition\":{\"unlessSet\":[\"AKS_SUBNET_ID\"]}}],\"reason\":\"Prerequisite of bastion (added automatically)\",\"autoAdded\":true,\"githubEnvironment\":\"dev\"},{\"key\":\"bastion\",\"label\":\"Azure Bastion\",\"template\":\"modules/bastion/bastion.bicep\",\"scope\":\"resourceGroup\",\"type\":\"Microsoft.Network/bastionHosts\",\"moduleName\":\"modules/bastion/bastion.bicep\",\"deploymentName\":\"pike-bas-50066814250-1\",\"values\":{\"environmentName\":\"dev\",\"workload\":\"shared-infra\",\"location\":\"eastus\"},\"variables\":{\"skuName\":\"BASTION_SKU\",\"tags\":\"RESOURCE_TAGS\"},\"secrets\":{},\"optionalVariables\":{\"virtualNetworkResourceId\":\"BASTION_VIRTUAL_NETWORK_RESOURCE_ID\",\"subnetAddressPrefix\":\"BASTION_SUBNET_ADDRESS_PREFIX\",\"deployNetworkSecurityGroup\":\"BASTION_DEPLOY_NETWORK_SECURITY_GROUP\",\"allowedSourceAddressPrefixes\":\"BASTION_ALLOWED_SOURCE_ADDRESS_PREFIXES\",\"scaleUnits\":\"BASTION_SCALE_UNITS\",\"enableTunneling\":\"BASTION_ENABLE_TUNNELING\",\"enableIpConnect\":\"BASTION_ENABLE_IP_CONNECT\",\"enableShareableLink\":\"BASTION_ENABLE_SHAREABLE_LINK\",\"enableFileCopy\":\"BASTION_ENABLE_FILE_COPY\",\"disableCopyPaste\":\"BASTION_DISABLE_COPY_PASTE\",\"enableKerberos\":\"BASTION_ENABLE_KERBEROS\",\"enablePrivateOnly\":\"BASTION_ENABLE_PRIVATE_ONLY\",\"enableSessionRecording\":\"BASTION_ENABLE_SESSION_RECORDING\",\"publicIpZones\":\"BASTION_PUBLIC_IP_ZONES\",\"diagnosticWorkspaceId\":\"LOG_ANALYTICS_WORKSPACE_ID\"},\"optionalSecrets\":{},\"applyWhenSecretsSet\":false,\"optionalJsonVariable\":\"\",\"imageImportsVariable\":\"\",\"skipIfExistsType\":\"\",\"expectedName\":\"bas-pike-dev\",\"dependsOn\":[\"resourceGroup\",\"virtualNetwork\"],\"orderedAfter\":[],\"conditionalDependsOn\":{\"virtualNetwork\":{\"unlessSet\":[\"BASTION_VIRTUAL_NETWORK_RESOURCE_ID\"]}},\"requiredBy\":[],\"reason\":\"Requested in input.json\",\"autoAdded\":false,\"githubEnvironment\":\"dev\"},{\"key\":\"functionApp\",\"label\":\"Function App (Flex Consumption)\",\"template\":\"modules/function-app/functionApp.bicep\",\"scope\":\"resourceGroup\",\"type\":\"Microsoft.Web/sites\",\"moduleName\":\"modules/function-app/functionApp.bicep\",\"deploymentName\":\"pike-func-50066814250-1\",\"values\":{\"environmentName\":\"dev\",\"workload\":\"shared-infra\",\"location\":\"eastus\",\"purpose\":\"app\"},\"variables\":{\"runtimeName\":\"FUNCTION_APP_RUNTIME_NAME\",\"runtimeVersion\":\"FUNCTION_APP_RUNTIME_VERSION\",\"tags\":\"RESOURCE_TAGS\"},\"secrets\":{},\"optionalVariables\":{\"instanceMemoryMB\":\"FUNCTION_APP_INSTANCE_MEMORY_MB\",\"maximumInstanceCount\":\"FUNCTION_APP_MAXIMUM_INSTANCE_COUNT\",\"alwaysReady\":\"FUNCTION_APP_ALWAYS_READY\",\"zoneRedundant\":\"FUNCTION_APP_ZONE_REDUNDANT\",\"storageSkuName\":\"FUNCTION_APP_STORAGE_SKU\",\"publicNetworkAccess\":\"FUNCTION_APP_PUBLIC_NETWORK_ACCESS\",\"allowedIpRanges\":\"FUNCTION_APP_ALLOWED_IP_RANGES\",\"subnetId\":\"FUNCTION_APP_SUBNET_ID\",\"subnetAddressPrefix\":\"FUNCTION_APP_SUBNET_ADDRESS_PREFIX\",\"applicationInsightsResourceId\":\"FUNCTION_APP_APPLICATION_INSIGHTS_RESOURCE_ID\",\"appSettings\":\"FUNCTION_APP_APP_SETTINGS\",\"diagnosticWorkspaceId\":\"LOG_ANALYTICS_WORKSPACE_ID\"},\"optionalSecrets\":{},\"applyWhenSecretsSet\":false,\"optionalJsonVariable\":\"\",\"imageImportsVariable\":\"\",\"skipIfExistsType\":\"\",\"expectedName\":\"\",\"dependsOn\":[\"resourceGroup\",\"virtualNetwork\"],\"orderedAfter\":[],\"conditionalDependsOn\":{\"virtualNetwork\":{\"onlyIfSet\":[\"FUNCTION_APP_SUBNET_ADDRESS_PREFIX\"],\"unlessSet\":[\"FUNCTION_APP_SUBNET_ID\"]}},\"requiredBy\":[],\"reason\":\"Requested in input.json\",\"autoAdded\":false,\"githubEnvironment\":\"dev\"},{\"key\":\"aks\",\"label\":\"Azure Kubernetes Service\",\"template\":\"modules/aks/aks.bicep\",\"scope\":\"resourceGroup\",\"type\":\"Microsoft.ContainerService/managedClusters\",\"moduleName\":\"modules/aks/aks.bicep\",\"deploymentName\":\"pike-aks-50066814250-1\",\"values\":{\"environmentName\":\"dev\",\"workload\":\"shared-infra\",\"location\":\"eastus\",\"purpose\":\"app\"},\"variables\":{\"skuTier\":\"AKS_SKU_TIER\",\"systemNodeVmSize\":\"AKS_SYSTEM_NODE_VM_SIZE\",\"tags\":\"RESOURCE_TAGS\"},\"secrets\":{},\"optionalVariables\":{\"kubernetesVersion\":\"AKS_KUBERNETES_VERSION\",\"systemNodeMinCount\":\"AKS_SYSTEM_NODE_MIN_COUNT\",\"systemNodeMaxCount\":\"AKS_SYSTEM_NODE_MAX_COUNT\",\"systemNodeOsSku\":\"AKS_SYSTEM_NODE_OS_SKU\",\"maxPods\":\"AKS_MAX_PODS\",\"availabilityZones\":\"AKS_AVAILABILITY_ZONES\",\"userNodePools\":\"AKS_USER_NODE_POOLS\",\"subnetId\":\"AKS_SUBNET_ID\",\"subnetAddressPrefix\":\"AKS_SUBNET_ADDRESS_PREFIX\",\"networkDataplane\":\"AKS_NETWORK_DATAPLANE\",\"networkPolicy\":\"AKS_NETWORK_POLICY\",\"podCidr\":\"AKS_POD_CIDR\",\"serviceCidr\":\"AKS_SERVICE_CIDR\",\"dnsServiceIp\":\"AKS_DNS_SERVICE_IP\",\"outboundType\":\"AKS_OUTBOUND_TYPE\",\"natGatewayResourceId\":\"AKS_NAT_GATEWAY_RESOURCE_ID\",\"routeTableResourceId\":\"AKS_ROUTE_TABLE_RESOURCE_ID\",\"privateCluster\":\"AKS_PRIVATE_CLUSTER\",\"authorizedIpRanges\":\"AKS_AUTHORIZED_IP_RANGES\",\"disableLocalAccounts\":\"AKS_DISABLE_LOCAL_ACCOUNTS\",\"adminGroupObjectIds\":\"AKS_ADMIN_GROUP_OBJECT_IDS\",\"containerRegistryResourceId\":\"AKS_CONTAINER_REGISTRY_RESOURCE_ID\",\"upgradeChannel\":\"AKS_UPGRADE_CHANNEL\",\"nodeOsUpgradeChannel\":\"AKS_NODE_OS_UPGRADE_CHANNEL\",\"enableMaintenanceWindow\":\"AKS_ENABLE_MAINTENANCE_WINDOW\",\"maintenanceDay\":\"AKS_MAINTENANCE_DAY\",\"maintenanceStartTime\":\"AKS_MAINTENANCE_START_TIME\",\"maintenanceDurationHours\":\"AKS_MAINTENANCE_DURATION_HOURS\",\"maintenanceUtcOffset\":\"AKS_MAINTENANCE_UTC_OFFSET\",\"enableImageCleaner\":\"AKS_ENABLE_IMAGE_CLEANER\",\"imageCleanerIntervalHours\":\"AKS_IMAGE_CLEANER_INTERVAL_HOURS\",\"enableKeyVaultSecretsProvider\":\"AKS_ENABLE_KEY_VAULT_SECRETS_PROVIDER\",\"enableAzurePolicy\":\"AKS_ENABLE_AZURE_POLICY\",\"enableDefender\":\"AKS_ENABLE_DEFENDER\",\"diagnosticLogCategories\":\"AKS_DIAGNOSTIC_LOG_CATEGORIES\",\"diagnosticWorkspaceId\":\"LOG_ANALYTICS_WORKSPACE_ID\"},\"optionalSecrets\":{},\"applyWhenSecretsSet\":false,\"optionalJsonVariable\":\"\",\"imageImportsVariable\":\"\",\"skipIfExistsType\":\"\",\"expectedName\":\"aks-pike-app-dev\",\"dependsOn\":[\"resourceGroup\",\"virtualNetwork\"],\"orderedAfter\":[],\"conditionalDependsOn\":{\"virtualNetwork\":{\"unlessSet\":[\"AKS_SUBNET_ID\"]}},\"requiredBy\":[],\"reason\":\"Requested in input.json\",\"autoAdded\":false,\"githubEnvironment\":\"dev\"},{\"key\":\"monitorAlerts\",\"label\":\"Azure Monitor Alerts\",\"template\":\"modules/monitor-alerts/monitorAlerts.bicep\",\"scope\":\"resourceGroup\",\"type\":\"Microsoft.Insights/actionGroups\",\"moduleName\":\"modules/monitor-alerts/monitorAlerts.bicep\",\"deploymentName\":\"pike-alerts-50066814250-1\",\"values\":{\"environmentName\":\"dev\",\"workload\":\"shared-infra\",\"location\":\"eastus\",\"purpose\":\"app\"},\"variables\":{\"tags\":\"RESOURCE_TAGS\"},\"secrets\":{},\"optionalVariables\":{\"deployActionGroup\":\"MONITOR_ALERTS_DEPLOY_ACTION_GROUP\",\"actionGroupShortName\":\"MONITOR_ALERTS_ACTION_GROUP_SHORT_NAME\",\"emailReceivers\":\"MONITOR_ALERTS_EMAIL_RECEIVERS\",\"existingActionGroupIds\":\"MONITOR_ALERTS_EXISTING_ACTION_GROUP_IDS\",\"metricAlerts\":\"MONITOR_ALERTS_METRIC_ALERTS\",\"logAlerts\":\"MONITOR_ALERTS_LOG_ALERTS\",\"activityLogAlerts\":\"MONITOR_ALERTS_ACTIVITY_LOG_ALERTS\"},\"optionalSecrets\":{\"webhookReceivers\":\"MONITOR_ALERTS_WEBHOOKS\"},\"applyWhenSecretsSet\":false,\"optionalJsonVariable\":\"\",\"imageImportsVariable\":\"\",\"skipIfExistsType\":\"\",\"expectedName\":\"\",\"dependsOn\":[\"resourceGroup\"],\"orderedAfter\":[],\"conditionalDependsOn\":{},\"requiredBy\":[],\"reason\":\"Requested in input.json\",\"autoAdded\":false,\"githubEnvironment\":\"dev\"},{\"key\":\"driftDetection\",\"label\":\"Drift Detection identity\",\"template\":\"modules/drift-detection/driftDetection.bicep\",\"scope\":\"resourceGroup\",\"type\":\"Microsoft.ManagedIdentity/userAssignedIdentities\",\"moduleName\":\"modules/drift-detection/driftDetection.bicep\",\"deploymentName\":\"pike-drift-50066814250-1\",\"values\":{\"environmentName\":\"dev\",\"workload\":\"shared-infra\",\"location\":\"eastus\",\"githubRepository\":\"PikeElectric/pike-infra-eaas\"},\"variables\":{\"tags\":\"RESOURCE_TAGS\"},\"secrets\":{},\"optionalVariables\":{\"readerScope\":\"DRIFT_DETECTION_READER_SCOPE\",\"whatIfRoleDefinitionId\":\"DRIFT_DETECTION_WHAT_IF_ROLE_DEFINITION_ID\",\"federatedSubject\":\"DRIFT_DETECTION_FEDERATED_SUBJECT\"},\"optionalSecrets\":{},\"applyWhenSecretsSet\":false,\"optionalJsonVariable\":\"\",\"imageImportsVariable\":\"\",\"skipIfExistsType\":\"\",\"expectedName\":\"id-drift-pike-dev\",\"dependsOn\":[\"resourceGroup\"],\"orderedAfter\":[],\"conditionalDependsOn\":{},\"requiredBy\":[],\"reason\":\"Requested in input.json\",\"autoAdded\":false,\"githubEnvironment\":\"dev\"}]",
+      "rbac": "no",
+      "deploy-count": "7",
+      "pim": "no",
+      "environment": "dev",
+      "workload": "shared-infra",
+      "system": "sap",
+      "purpose": "app"
+    }
+  },
+  "context": {
+    "result": "success",
+    "outputs": {
+      "resource-group": "rg-shared-infra-dev",
+      "name-seed": "c040aeb3-d7be-4362-a622-809242236f62"
+    }
+  },
+  "deploy": {
+    "result": "failure",
+    "outputs": {
+      "results-json": "[{\"key\":\"resourceGroup\",\"status\":\"Succeeded\",\"resourceName\":\"rg-shared-infra-dev\",\"resourceId\":\"/subscriptions/***/resourceGroups/rg-shared-infra-dev\",\"parameters\":{\"environmentName\":\"dev\",\"workload\":\"shared-infra\",\"location\":\"eastus\",\"nameSeed\":\"c040aeb3-d7be-4362-a622-809242236f62\",\"tags\":{\"owner\":\"Infra\",\"cost-center\":\"CC-001\",\"data-class\":\"DC-002\",\"ManagedBy\":\"Bicep\"}},\"error\":\"\"},{\"key\":\"virtualNetwork\",\"status\":\"Succeeded\",\"resourceName\":\"vnet-pike-dev\",\"resourceId\":\"/subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/virtualNetworks/vnet-pike-dev\",\"parameters\":{\"environmentName\":\"dev\",\"workload\":\"shared-infra\",\"location\":\"eastus\",\"addressPrefixes\":[\"10.40.0.0/16\"],\"dnsServers\":[],\"tags\":{\"owner\":\"Infra\",\"cost-center\":\"CC-001\",\"data-class\":\"DC-002\",\"ManagedBy\":\"Bicep\"}},\"error\":\"\"},{\"key\":\"bastion\",\"status\":\"Succeeded\",\"resourceName\":\"bas-pike-dev\",\"resourceId\":\"/subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Network/bastionHosts/bas-pike-dev\",\"parameters\":{\"environmentName\":\"dev\",\"workload\":\"shared-infra\",\"location\":\"eastus\",\"skuName\":\"Standard\",\"tags\":{\"owner\":\"Infra\",\"cost-center\":\"CC-001\",\"data-class\":\"DC-002\",\"ManagedBy\":\"Bicep\"},\"virtualNetworkResourceId\":\"\",\"subnetAddressPrefix\":\"10.40.7.0/26\",\"deployNetworkSecurityGroup\":true,\"allowedSourceAddressPrefixes\":[],\"scaleUnits\":2,\"enableTunneling\":true,\"enableIpConnect\":false,\"enableShareableLink\":false,\"enableFileCopy\":false,\"disableCopyPaste\":false,\"enableKerberos\":false,\"enablePrivateOnly\":false,\"enableSessionRecording\":false,\"publicIpZones\":[],\"diagnosticWorkspaceId\":\"\"},\"error\":\"\"},{\"key\":\"functionApp\",\"status\":\"Succeeded\",\"resourceName\":\"func-pike-app-dev-hnvveb\",\"resourceId\":\"/subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Web/sites/func-pike-app-dev-hnvveb\",\"parameters\":{\"environmentName\":\"dev\",\"workload\":\"shared-infra\",\"location\":\"eastus\",\"purpose\":\"app\",\"runtimeName\":\"dotnet-isolated\",\"runtimeVersion\":\"10.0\",\"tags\":{\"owner\":\"Infra\",\"cost-center\":\"CC-001\",\"data-class\":\"DC-002\",\"ManagedBy\":\"Bicep\"},\"instanceMemoryMB\":2048,\"maximumInstanceCount\":40,\"alwaysReady\":[],\"zoneRedundant\":false,\"storageSkuName\":\"Standard_LRS\",\"publicNetworkAccess\":\"Enabled\",\"allowedIpRanges\":[],\"subnetId\":\"\",\"subnetAddressPrefix\":\"10.40.9.0/27\",\"applicationInsightsResourceId\":\"\",\"appSettings\":{},\"diagnosticWorkspaceId\":\"\"},\"error\":\"\"},{\"key\":\"aks\",\"status\":\"Succeeded\",\"resourceName\":\"aks-pike-app-dev\",\"resourceId\":\"/subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.ContainerService/managedClusters/aks-pike-app-dev\",\"parameters\":{\"environmentName\":\"dev\",\"workload\":\"shared-infra\",\"location\":\"eastus\",\"purpose\":\"app\",\"skuTier\":\"Free\",\"systemNodeVmSize\":\"Standard_D2s_v5\",\"tags\":{\"owner\":\"Infra\",\"cost-center\":\"CC-001\",\"data-class\":\"DC-002\",\"ManagedBy\":\"Bicep\"},\"kubernetesVersion\":\"\",\"systemNodeMinCount\":1,\"systemNodeMaxCount\":3,\"systemNodeOsSku\":\"\",\"maxPods\":250,\"availabilityZones\":[],\"userNodePools\":[],\"subnetId\":\"\",\"subnetAddressPrefix\":\"10.40.16.0/24\",\"networkDataplane\":\"cilium\",\"networkPolicy\":\"cilium\",\"podCidr\":\"10.244.0.0/16\",\"serviceCidr\":\"172.16.0.0/16\",\"dnsServiceIp\":\"172.16.0.10\",\"outboundType\":\"loadBalancer\",\"natGatewayResourceId\":\"\",\"routeTableResourceId\":\"\",\"privateCluster\":false,\"authorizedIpRanges\":[],\"disableLocalAccounts\":true,\"adminGroupObjectIds\":[],\"containerRegistryResourceId\":\"\",\"upgradeChannel\":\"patch\",\"nodeOsUpgradeChannel\":\"NodeImage\",\"enableMaintenanceWindow\":true,\"maintenanceDay\":\"Sunday\",\"maintenanceStartTime\":\"00:00\",\"maintenanceDurationHours\":4,\"maintenanceUtcOffset\":\"+00:00\",\"enableImageCleaner\":true,\"imageCleanerIntervalHours\":168,\"enableKeyVaultSecretsProvider\":true,\"enableAzurePolicy\":true,\"enableDefender\":false,\"diagnosticLogCategories\":[\"kube-audit-admin\",\"guard\",\"cluster-autoscaler\"],\"diagnosticWorkspaceId\":\"\"},\"error\":\"\"},{\"key\":\"monitorAlerts\",\"status\":\"Failed\",\"resourceName\":\"\",\"resourceId\":\"\",\"parameters\":{\"environmentName\":\"dev\",\"workload\":\"shared-infra\",\"location\":\"eastus\",\"purpose\":\"app\",\"tags\":{\"owner\":\"Infra\",\"cost-center\":\"CC-001\",\"data-class\":\"DC-002\",\"ManagedBy\":\"Bicep\"},\"deployActionGroup\":true,\"actionGroupShortName\":\"\",\"emailReceivers\":[],\"existingActionGroupIds\":[],\"metricAlerts\":[],\"logAlerts\":[],\"activityLogAlerts\":[]},\"error\":\"Deployment failed: WARNING: A new Bicep release is available: v0.50.24. Upgrade now by running \\\"az bicep upgrade\\\". ERROR: {\\\"status\\\":\\\"Failed\\\",\\\"error\\\":{\\\"code\\\":\\\"DeploymentFailed\\\",\\\"target\\\":\\\"/subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Resources/deployments/pike-alerts-50066814250-1\\\",\\\"message\\\":\\\"At least one resource deployment operation failed. Please list deployment operations for details. Please see https://aka.ms/arm-deployment-operations for usage details. Correlation ID: dacd7b6a-e007-4ca2-bac5-58bc050236e0\\\",\\\"details\\\":[{\\\"code\\\":\\\"BadRequest\\\",\\\"target\\\":\\\"/subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Insights/actionGroups/ag-pike-app-dev\\\",\\\"message\\\":\\\"{\\\\r\\\\n \\\\\\\"code\\\\\\\": \\\\\\\"WebhookServiceUriIsNotValid\\\\\\\",\\\\r\\\\n \\\\\\\"message\\\\\\\": \\\\\\\"WebhookServiceUriIsNotV...\"},{\"key\":\"driftDetection\",\"status\":\"Failed\",\"resourceName\":\"\",\"resourceId\":\"\",\"parameters\":{\"environmentName\":\"dev\",\"workload\":\"shared-infra\",\"location\":\"eastus\",\"githubRepository\":\"PikeElectric/pike-infra-eaas\",\"tags\":{\"owner\":\"Infra\",\"cost-center\":\"CC-001\",\"data-class\":\"DC-002\",\"ManagedBy\":\"Bicep\"},\"readerScope\":\"resourceGroup\",\"whatIfRoleDefinitionId\":\"\",\"federatedSubject\":\"\"},\"error\":\"Deployment failed: WARNING: A new Bicep release is available: v0.50.24. Upgrade now by running \\\"az bicep upgrade\\\". ERROR: {\\\"status\\\":\\\"Failed\\\",\\\"error\\\":{\\\"code\\\":\\\"DeploymentFailed\\\",\\\"target\\\":\\\"/subscriptions/***/resourceGroups/rg-shared-infra-dev/providers/Microsoft.Resources/deployments/pike-drift-50066814250-1\\\",\\\"message\\\":\\\"At least one resource deployment operation failed. Please list deployment operations for details. Please see https://aka.ms/arm-deployment-operations for usage details. Correlation ID: 13b7e79c-2e16-4557-a0be-d493a43a083e\\\",\\\"details\\\":[{\\\"code\\\":\\\"InvalidTemplateDeployment\\\",\\\"message\\\":\\\"The template deployment failed with error: 'Authorization failed for template resource '797264f4-b5fa-5387-8500-cc37f3a747ae' of type 'Microsoft.Authorization/roleDefinitions'. The client '***' with o...\"}]",
+      "failed-keys": "monitorAlerts,driftDetection"
+    }
+  },
+  "access-management": {
+    "result": "skipped",
+    "outputs": {}
+  }
+}
+2026-12-17T14:13:42.8689931Z   OPERATION: deploy
+2026-12-17T14:13:42.8691248Z ##[endgroup]
+2026-12-17T14:13:43.6272833Z Wrote artifacts/deployment-inventory-50066814250.csv with 7 row(s).
+2026-12-17T14:13:43.7500504Z ##[group]Run actions/upload-artifact@v4
+2026-12-17T14:13:43.7501942Z with:
+2026-12-17T14:13:43.7502794Z   name: PIKE-Deployment-Inventory-50066814250
+2026-12-17T14:13:43.7504097Z   path: artifacts/deployment-inventory-50066814250.csv
+2026-12-17T14:13:43.7505206Z   if-no-files-found: warn
+2026-12-17T14:13:43.7506051Z   retention-days: 30
+2026-12-17T14:13:43.7506961Z   overwrite: true
+2026-12-17T14:13:43.7507784Z   compression-level: 6
+2026-12-17T14:13:43.7508610Z   include-hidden-files: false
+2026-12-17T14:13:43.7509662Z ##[endgroup]
+2026-12-17T14:13:44.5319405Z (node:3064) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-17T14:13:44.5325274Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-17T14:13:44.8365544Z (node:3064) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-12-17T14:13:44.8370367Z With the provided path, there will be 1 file uploaded
+2026-12-17T14:13:45.2408963Z Artifact name is valid!
+2026-12-17T14:13:45.2410236Z Root directory input is valid!
+2026-12-17T14:13:45.2429765Z Beginning upload of artifact content to blob storage
+2026-12-17T14:13:45.2432565Z Uploaded bytes 1640
+2026-12-17T14:13:45.2433721Z Finished uploading artifact content to blob storage!
+2026-12-17T14:13:45.2435672Z SHA256 digest of uploaded artifact zip is fcddc1e06e22b7dd695c93c3681a51f01c3ac28be0221eb18b5f3169bb39391d
+2026-12-17T14:13:45.2437532Z Finalizing artifact upload
+2026-12-17T14:13:45.2442887Z Artifact PIKE-Deployment-Inventory-50066814250.zip successfully finalized. Artifact ID 17125272749
+2026-12-17T14:13:45.2445697Z Artifact PIKE-Deployment-Inventory-50066814250 has been successfully uploaded! Final size is 1640 bytes. Artifact ID is 17125272749
+2026-12-17T14:13:45.2448517Z Artifact download URL: https://github.com/PikeElectric/pike-infra-eaas/actions/runs/50066814250/artifacts/17125272749
+2026-12-17T14:13:45.2660079Z Cleaning up orphan processes
+2026-12-17T14:13:45.2840276Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/github-script@v7, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

@@ -1,0 +1,54 @@
+﻿2026-12-17T13:45:31.7900279Z ##[group]Run $ErrorActionPreference = "Stop"
+2026-12-17T13:45:31.7901633Z [36;1m$ErrorActionPreference = "Stop"[0m
+2026-12-17T13:45:31.7902821Z [36;1m$dir = Join-Path $env:RUNNER_TEMP "pike-validation"[0m
+2026-12-17T13:45:31.7904090Z [36;1mNew-Item -ItemType Directory -Path $dir -Force | Out-Null[0m
+2026-12-17T13:45:31.7905511Z [36;1m$yamlRows = [System.Collections.Generic.List[object]]::new()[0m
+2026-12-17T13:45:31.7906592Z [36;1m[0m
+2026-12-17T13:45:31.7907212Z [36;1m$zPath = Join-Path $dir "zizmor.json"[0m
+2026-12-17T13:45:31.7908151Z [36;1m$zFindings = @()[0m
+2026-12-17T13:45:31.7908841Z [36;1m$zParseOk = $false[0m
+2026-12-17T13:45:31.7909599Z [36;1mif (Test-Path $zPath) {[0m
+2026-12-17T13:45:31.7910475Z [36;1m  try {[0m
+2026-12-17T13:45:31.7911499Z [36;1m    $zFindings = @(Get-Content $zPath -Raw | ConvertFrom-Json -ErrorAction Stop)[0m
+2026-12-17T13:45:31.7912842Z [36;1m    $zParseOk = $true[0m
+2026-12-17T13:45:31.7913600Z [36;1m  } catch {[0m
+2026-12-17T13:45:31.7915748Z [36;1m    $yamlRows.Add([pscustomobject]@{ Tool="zizmor"; Status="ERROR"; Severity=""; WorkflowFile=""; Line=""; Finding="Could not parse zizmor JSON: $($_.Exception.Message)" })[0m
+2026-12-17T13:45:31.7917818Z [36;1m  }[0m
+2026-12-17T13:45:31.7918427Z [36;1m}[0m
+2026-12-17T13:45:31.7919029Z [36;1m[0m
+2026-12-17T13:45:31.7919724Z [36;1mif ($zParseOk -and $zFindings.Count -gt 0) {[0m
+2026-12-17T13:45:31.7920936Z [36;1m  foreach ($finding in $zFindings) {[0m
+2026-12-17T13:45:31.7921826Z [36;1m    $locations = @($finding.locations)[0m
+2026-12-17T13:45:31.7922791Z [36;1m    if ($locations.Count -eq 0) {[0m
+2026-12-17T13:45:31.7923771Z [36;1m      $yamlRows.Add([pscustomobject]@{[0m
+2026-12-17T13:45:31.7925161Z [36;1m        Tool="zizmor"; Status="FINDING"; Severity=[string]$finding.determinations.severity[0m
+2026-12-17T13:45:31.7926560Z [36;1m        WorkflowFile=""; Line=""[0m
+2026-12-17T13:45:31.7927806Z [36;1m        Finding=("Audit: " + [string]$finding.ident + " | " + [string]$finding.desc)[0m
+2026-12-17T13:45:31.7929126Z [36;1m      })[0m
+2026-12-17T13:45:31.7929809Z [36;1m      continue[0m
+2026-12-17T13:45:31.7930478Z [36;1m    }[0m
+2026-12-17T13:45:31.7931244Z [36;1m    foreach ($location in $locations) {[0m
+2026-12-17T13:45:31.7932438Z [36;1m      $file = [string]$location.symbolic.key.Local.verbatim_path[0m
+2026-12-17T13:45:31.7933780Z [36;1m      $row = $location.concrete.location.start_point.row[0m
+2026-12-17T13:45:31.7935073Z [36;1m      $line = if ($null -ne $row) { [int]$row + 1 } else { "" }[0m
+2026-12-17T13:45:31.7936186Z [36;1m      $yamlRows.Add([pscustomobject]@{[0m
+2026-12-17T13:45:31.7937671Z [36;1m        Tool="zizmor"; Status="FINDING"; Severity=[string]$finding.determinations.severity[0m
+2026-12-17T13:45:31.7939085Z [36;1m        WorkflowFile=$file; Line=$line[0m
+2026-12-17T13:45:31.7940525Z [36;1m        Finding=("Audit: " + [string]$finding.ident + " | " + [string]$finding.desc + " | " + [string]$finding.url)[0m
+2026-12-17T13:45:31.7941930Z [36;1m      })[0m
+2026-12-17T13:45:31.7942511Z [36;1m    }[0m
+2026-12-17T13:45:31.7943132Z [36;1m  }[0m
+2026-12-17T13:45:31.7943783Z [36;1m} elseif ($zParseOk) {[0m
+2026-12-17T13:45:31.7945330Z [36;1m  $yamlRows.Add([pscustomobject]@{ Tool="zizmor"; Status="PASS"; Severity=""; WorkflowFile=""; Line=""; Finding="No workflow findings detected." })[0m
+2026-12-17T13:45:31.7947046Z [36;1m} elseif (-not (Test-Path $zPath)) {[0m
+2026-12-17T13:45:31.7948669Z [36;1m  $yamlRows.Add([pscustomobject]@{ Tool="zizmor"; Status="NOT RUN"; Severity=""; WorkflowFile=""; Line=""; Finding="zizmor did not produce a report." })[0m
+2026-12-17T13:45:31.7950229Z [36;1m}[0m
+2026-12-17T13:45:31.7950830Z [36;1m[0m
+2026-12-17T13:45:31.7952368Z [36;1m$yamlCsv = Join-Path (Get-Location) "pike-yaml-validation.csv"[0m
+2026-12-17T13:45:31.7953857Z [36;1m$yamlRows.ToArray() | Export-Csv -LiteralPath $yamlCsv -NoTypeInformation -Encoding utf8[0m
+2026-12-17T13:45:31.7955381Z [36;1mWrite-Host "Created zizmor report: $yamlCsv ($($yamlRows.Count) rows)"[0m
+2026-12-17T13:45:31.8014805Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-12-17T13:45:31.8015938Z env:
+2026-12-17T13:45:31.8016767Z   BICEP_CLI_PATH: f:\actions-runner\_work\_temp\bicep.exe
+2026-12-17T13:45:31.8017736Z ##[endgroup]
+2026-12-17T13:45:33.0491331Z Created zizmor report: F:\actions-runner\_work\pike-infra-eaas\pike-infra-eaas\pike-yaml-validation.csv (62 rows)
