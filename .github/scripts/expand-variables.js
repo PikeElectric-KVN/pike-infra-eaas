@@ -6,7 +6,8 @@
 // booleans and numbers as text. Keys in OVERRIDES are the exceptions that do not follow the rule.
 // Variables that are not groups (RESOURCE_TAGS, LOG_ANALYTICS_WORKSPACE_ID, CONTAINER_APP_<ROLE>_CONFIG, ...) pass through.
 //
-// Used by the deploy jobs (.github/workflows/deploy.yml) and the access workflow (.github/workflows/access.yml).
+// Used by the deploy jobs (.github/workflows/deploy.yml), the access workflow (.github/workflows/access.yml) and the
+// subscription workflow (.github/workflows/subscription.yml).
 
 const PREFIX = {
   AZURE_CONTEXT: '',                      // only "tags" (override below)
@@ -49,6 +50,7 @@ const PREFIX = {
   FUNCTION_APP: 'FUNCTION_APP_',
   MONITOR_ALERTS: 'MONITOR_ALERTS_',
   DRIFT_DETECTION: 'DRIFT_DETECTION_',
+  SUBSCRIPTION: 'SUBSCRIPTION_',
 };
 
 const OVERRIDES = {
@@ -57,6 +59,7 @@ const OVERRIDES = {
   'RBAC_CONFIG.pimRequestType': 'PIM_REQUEST_TYPE',
   'RBAC_CONFIG.pimMaxDuration': 'PIM_MAX_DURATION',
   'RBAC_CONFIG.pimJustification': 'PIM_JUSTIFICATION',
+  'RBAC_CONFIG.pimClientId': 'PIM_CLIENT_ID',
 };
 
 const snake = key => key.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toUpperCase();

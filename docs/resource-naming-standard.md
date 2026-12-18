@@ -114,6 +114,9 @@ Microsoft limits are from [Naming rules and restrictions for Azure resources](ht
 | Private endpoint | `modules/networking/private-endpoint/privateEndpoint.bicep` (called by the container registry, Container Apps environment, Service Bus, Data Factory, Event Grid, Redis and Data Lake modules) | `pe-<resource name>`, NIC `nic-pe-<resource name>`, DNS zone group `default` | `pe-cae-pike-dev`, `pe-sbns-pike-dev-` + 6 chars | Resource group · **2–64** · letters, digits, `_` `.` `-`; start with a letter/digit, end with a letter/digit or `_` | cut to 64 |
 | Diagnostic setting | every module with `diagnosticWorkspaceId` / `LOG_ANALYTICS_WORKSPACE_ID` | `diag-<resource name>` | `diag-afd-pike-dev` | Resource · **1–260** | via resource name |
 | RBAC assignment | `modules/access/rbac/*.bicep` | GUID derived from scope + principal + role | — | GUID | — |
+| PIM identity | `modules/access/pim/pimIdentity.bicep` | `id-pim-pike-<env>` (federated credential `github-<env>`) | `id-pim-pike-dev` | Resource group · **3–128** · letters, digits, `-`, `_`; credential **3–120** | 16 |
+| PIM Operator custom role | `modules/access/pim/pimIdentitySubscriptionAccess.bicep` | role name `PIKE PIM Operator (<subscription name>)`, definition ID `guid(<subscription ID>, 'pike-pim-operator')` | `PIKE PIM Operator (<subscription>)` | Tenant-unique role name | via subscription name |
+| Subscription (display name and alias) | `modules/subscription/subscription.bicep` | `sub-pike-<workload>-<env>` (sheet: `sub-pike-acs-<env>`) | `sub-pike-shared-infra-dev` | Tenant · limited to **63** here | checked (`workload` ≤ 45) |
 | PIM eligibility request | `modules/access/pim/pim.bicep` | GUID derived from principal + role + start time | — | GUID | — |
 
 "Pike max length" is the longest name the pattern can produce with the token limits the `plan` job enforces (`purpose` ≤ 11, `env` ≤ 4). Where it says **checked**, the length depends on `workload` or `system`, which have no fixed limit, so the `plan` job checks the real name on every run.
@@ -132,7 +135,6 @@ No modules were created for these. They are **not currently implemented**. (Serv
 
 | Resource | Pattern (Pike sheet / CLAUDE.md) |
 |---|---|
-| Subscription | `sub-pike-acs-<env>` |
 | Container Apps job | `caj-<workload>-<job>-<env>` (environment, apps and registry are implemented: see section 2) |
 | Managed identity (standalone) | `id-<workload>-<env>` (Container App, AKS, Function App and drift detection identities are created by their modules: see section 2) |
 | Event Grid namespace / Event Hubs | `egns-pike-<env>` / `evhns-pike-<env>` (the Event Grid **custom topic** `evgt-pike-<purpose>-<env>-<suffix>` is implemented: see section 2) |

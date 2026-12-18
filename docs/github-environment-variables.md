@@ -28,6 +28,7 @@ Add everything below in **GitHub → Settings → Environments → `dev`**.
 | `CONTAINER_APP_BACKEND_SECRETS` / `_FRONTEND_SECRETS` / `_RUNTIME_SECRETS` | same module → `secretValues` | **Optional**. Prefer Key Vault references in the app config |
 | `KEY_VAULT_SECRETS` | `modules/security/keyvault.bicep` → `secretValues` | **Optional**. Needed when a Container App config reads a Key Vault secret (`keyVaultUrl`). JSON object of secret name → value, for example `{"runtime-key":"<value>","database-url":"<connection string>"}`. Written into the vault in the same deployment as the vault, before any Container App |
 | `MONITOR_ALERTS_WEBHOOKS` | `modules/monitor-alerts/monitorAlerts.bicep` → `webhookReceivers` (`@secure()`) | **Optional**, `monitorAlerts` = yes. JSON object of receiver name → webhook URL, for example `{"teams-ops":"https://<webhook URL>"}`. A secret because the URLs embed tokens |
+| `AZURE_BILLING_SCOPE` | `modules/subscription/subscription.bicep` → `billingScope` (`@secure()`) | Only for `subscription.yml`. Resource ID of the invoice section that pays for the new subscription |
 
 ---
 
@@ -638,10 +639,24 @@ The requestor is always a Microsoft Entra **user**. The person receiving the eli
 | `PIM_REQUEST_TYPE` | Owner to provide | `AdminAssign`, `AdminUpdate`, `AdminRemove`, `AdminExtend` or `AdminRenew` |
 | `PIM_MAX_DURATION` | Owner to provide | ISO 8601 duration, for example `P90D` (the allowed list is in `pim.bicep`) |
 | `PIM_JUSTIFICATION` | Owner to provide | Required |
+| `PIM_CLIENT_ID` | `""` | Client ID of `id-pim-pike-dev` ([pimIdentity.bicep](../modules/access/pim/README.md)). Empty: the request is submitted with `AZURE_CLIENT_ID` |
 
 PIM requests are submitted at subscription scope with `modules/access/pim/pim.bicep`.
 
-In GitHub these are keys of the `RBAC_CONFIG` group: `pimReaderRoleDefinitionId`, `pimRequestType`, `pimMaxDuration`, `pimJustification`.
+In GitHub these are keys of the `RBAC_CONFIG` group: `pimReaderRoleDefinitionId`, `pimRequestType`, `pimMaxDuration`, `pimJustification`, `pimClientId`.
+
+### Azure subscription — `subscriptionRequest` and `subscription.yml`
+
+Variables from the `SUBSCRIPTION` group, read only by the workflow *PIKE Azure Subscription Creation*. Details: [Subscription README](../modules/subscription/README.md).
+
+| Variable | `dev` value | Notes |
+|---|---|---|
+| `SUBSCRIPTION_MANAGEMENT_GROUP_ID` | Owner to provide | ID (name) of the management group |
+| `SUBSCRIPTION_WORKLOAD_TYPE` | Owner to provide | `DevTest` or `Production` |
+| `SUBSCRIPTION_OWNER_ROLE_DEFINITION_ID` | Owner to provide | Role GUID for `subscriptionRequest.ownerEmail` |
+| `SUBSCRIPTION_DISPLAY_NAME` | `""` | Empty: `sub-pike-<workload>-<env>` |
+| `SUBSCRIPTION_ROLE_ASSIGNMENTS` | `[]` | `[{"principalId":"…","principalType":"Group","roleDefinitionGuid":"…"}]` |
+| `SUBSCRIPTION_CLIENT_ID` | `""` | Separate identity with the billing role. Empty: `AZURE_CLIENT_ID` |
 
 ---
 

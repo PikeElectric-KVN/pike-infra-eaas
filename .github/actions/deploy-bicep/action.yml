@@ -50,7 +50,7 @@ inputs:
     required: false
     default: ''
   scope:
-    description: Single mode. resourceGroup or subscription.
+    description: Single mode. resourceGroup, subscription or managementGroup.
     required: false
     default: resourceGroup
   resource-group:
@@ -58,7 +58,11 @@ inputs:
     required: false
     default: ''
   location:
-    description: Deployment location (subscription scope; default for every plan entry).
+    description: Deployment location (subscription and management group scope; default for every plan entry).
+    required: false
+    default: ''
+  management-group-id:
+    description: Single mode. ID of the management group to deploy at (managementGroup scope).
     required: false
     default: ''
   deployment-name:
@@ -141,6 +145,7 @@ runs:
         IN_SCOPE: ${{ inputs.scope }}
         IN_RG: ${{ inputs.resource-group }}
         IN_LOCATION: ${{ inputs.location }}
+        IN_MANAGEMENT_GROUP: ${{ inputs.management-group-id }}
         IN_NAME: ${{ inputs.deployment-name }}
         IN_VARIABLES: ${{ inputs.variables }}
         IN_VALUES: ${{ inputs.values }}
@@ -292,7 +297,8 @@ runs:
           // Deploys one module. Never throws; returns a result object.
           async function deployOne(entry) {
             const template = entry.template;
-            const scope = entry.scope === 'subscription' ? 'subscription' : 'resourceGroup';
+            const scope = ['subscription', 'managementGroup'].includes(entry.scope) ? entry.scope : 'resourceGroup';
+            const managementGroup = E.IN_MANAGEMENT_GROUP;
             const rg = entry.resourceGroup || E.IN_RG;
             const location = entry.location || E.IN_LOCATION;
             const result = { key: entry.key || template, status: 'Failed', resourceName: '', resourceId: '', parameters: {}, error: '' };
@@ -303,7 +309,8 @@ runs:
               if (!template || !fs.existsSync(template)) throw new Error(`Module '${template}' does not exist in the repository.`);
               if (!entry.deploymentName) throw new Error('A deployment name is required.');
               if (scope === 'resourceGroup' && !rg) throw new Error('resource-group is required for a resource group deployment.');
-              if (scope === 'subscription' && !location) throw new Error('location is required for a subscription deployment (set target.location in input.json).');
+              if (scope !== 'resourceGroup' && !location) throw new Error(`location is required for a ${scope === 'subscription' ? 'subscription' : 'management group'} deployment (set target.location in input.json).`);
+              if (scope === 'managementGroup' && !managementGroup) throw new Error('management-group-id is required for a management group deployment.');
 
               // 1. Read the module's parameter contract.
               if (!contracts[template]) {
@@ -457,12 +464,14 @@ runs:
                 parameters: params
               }));
 
-              const base = scope === 'subscription' ? ['deployment', 'sub'] : ['deployment', 'group'];
-              const where = scope === 'subscription' ? ['--location', location] : ['--resource-group', rg];
+              const base = ['deployment', { subscription: 'sub', managementGroup: 'mg', resourceGroup: 'group' }[scope]];
+              const where = scope === 'subscription' ? ['--location', location]
+                : scope === 'managementGroup' ? ['--management-group-id', managementGroup, '--location', location]
+                : ['--resource-group', rg];
               const common = ['--name', entry.deploymentName, '--template-file', template, '--parameters', `@${paramFile}`];
 
               // 5. What-If.
-              core.info(`What-If: ${template} -> ${scope === 'subscription' ? 'subscription' : rg}`);
+              core.info(`What-If: ${template} -> ${scope === 'resourceGroup' ? rg : scope}`);
               const level = validationLevel ? ['--validation-level', validationLevel] : [];
               const whatIf = await az([...base, 'what-if', ...where, ...common, ...level, '--no-pretty-print', '--output', 'json']);
               if (whatIf.exitCode !== 0) throw new Error(`What-If failed: ${whatIf.stderr || whatIf.stdout}`);

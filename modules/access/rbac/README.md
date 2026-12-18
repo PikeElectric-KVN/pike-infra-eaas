@@ -108,10 +108,47 @@ This is **not** a `resourceTargets` key: it adds no entry to the deployment plan
 
 Access requests are **not** added to the deployment plan automatically. The `access-management` job runs after `deploy`, and is skipped if the resource group entry failed.
 
-### Permissions needed by the workflow identity
+---
 
-- `Microsoft.Authorization/roleAssignments/write` at the target scope (for example *User Access Administrator*, *Role Based Access Control Administrator* or *Owner*).
-- Microsoft Graph **directory read** (e.g. `User.Read.All`) to resolve the email to an object ID.
+## Access GitHub needs
+
+The workflow signs in as the app registration behind `AZURE_CLIENT_ID`. To give a role to someone else, that identity needs **all** of this:
+
+| Access | Where | Why |
+|---|---|---|
+| Federated credential for this repository and GitHub Environment | App registration | OIDC sign-in, no client secret |
+| **Contributor** | Subscription | Run the deployment that carries the role assignment |
+| **Role Based Access Control Administrator** (includes `Microsoft.Authorization/roleAssignments/write`) | The scope in `RBAC_SCOPE`, or above it: subscription, or `rg-<workload>-<env>` | Create the role assignment. Contributor cannot |
+| Microsoft Graph **application** permission `User.Read.All`, with admin consent | App registration | Find the user behind `requestorEmail` |
+
+The person who **receives** the role needs nothing beforehand, only an Entra user account.
+
+### How to give it
+
+A **subscription Owner** adds the role in the portal:
+
+1. Subscription (or the resource group) → **Access control (IAM)** → **Add role assignment**.
+2. **Privileged administrator roles** → **Role Based Access Control Administrator**.
+3. **Members** → **User, group, or service principal** → select the app registration.
+4. **Conditions** → **Allow user to only assign selected roles to selected principals** → **Constrain roles and principal types**. Roles: the one in `RBAC_READER_ROLE_DEFINITION_ID`, plus those the [other modules](../../../README.md#access-github-needs) assign. Principal types: **Users**, plus **Service principals** for the other modules.
+5. **Review + assign**, wait 5–10 minutes, then start a new run.
+
+> ⚠️ Do not skip step 4. Without the condition, the workflow can make anyone **Owner**.
+
+A **Privileged Role Administrator** adds the Graph permission: Entra ID → App registrations → the app → **API permissions** → **Microsoft Graph** → **Application permissions** → `User.Read.All` → **Grant admin consent**.
+
+### Check it
+
+```bash
+az role assignment list --assignee <AZURE_CLIENT_ID> --scope /subscriptions/<subscription ID> \
+  --include-inherited --query "[].{role:roleDefinitionName, scope:scope}" -o table
+```
+
+| Error | Missing |
+|---|---|
+| `AuthorizationFailed` on `roleAssignments/write` | Role Based Access Control Administrator, or the role is not in its condition |
+| `AuthorizationFailed` on `deployments/write` or `deployments/whatIf/action` | Contributor at that scope |
+| `Could not resolve the requestor user in Microsoft Entra ID` | `User.Read.All` or its admin consent, or the email is wrong |
 
 ---
 

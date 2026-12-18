@@ -1,0 +1,277 @@
+name: PIKE Azure Subscription Creation
+
+# Creates the Azure subscription requested in input.json (subscriptionRequest) and configures it.
+# Separate from deploy.yml, because that workflow always works inside the EXISTING subscription of the GitHub
+# Environment (and always applies its resource group), while this one creates a new subscription.
+#
+# Two stages, because Azure needs two deployment scopes and a new subscription is not usable at once:
+#   1. modules/subscription/subscription.bicep        management group scope: the subscription (alias)
+#      wait until Azure Resource Manager lists the new subscription for this identity
+#   2. modules/subscription/subscriptionConfig.bicep  new subscription scope: management group, tags, RBAC
+# A re-run finds the alias, skips stage 1 and applies stage 2 again, so it never creates a second subscription.
+#
+# Identity: AZURE_CLIENT_ID, or the dedicated identity in SUBSCRIPTION.clientId. OIDC only, no client secret.
+# Values: GitHub Environment variable SUBSCRIPTION and secret AZURE_BILLING_SCOPE. See modules/subscription/README.md.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time; a running creation is never cancelled.
+concurrency:
+  group: pike-subscription
+  cancel-in-progress: false
+
+jobs:
+  prechecks:
+    name: Repository validation (Bicep, workflows and input)
+    uses: ./.github/workflows/validate-workflows.yml
+
+  plan:
+    name: Read subscriptionRequest from input.json
+    runs-on: [self-hosted, X64, Windows]
+    needs: prechecks
+    outputs:
+      request: ${{ steps.read.outputs.request }}
+      environment: ${{ steps.read.outputs.environment }}
+      workload: ${{ steps.read.outputs.workload }}
+      location: ${{ steps.read.outputs.location }}
+      owner-email: ${{ steps.read.outputs.owner-email }}
+      alias: ${{ steps.read.outputs.alias }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Validate input.json
+        id: read
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            let cfg;
+            try { cfg = JSON.parse(fs.readFileSync('input.json', 'utf8')); }
+            catch (err) { core.setFailed(`input.json could not be read: ${err.message}`); return; }
+            const text = v => String(v ?? '').trim();
+            const errors = [];
+            const sr = cfg.subscriptionRequest;
+            if (sr === null || typeof sr !== 'object' || Array.isArray(sr)) { core.setFailed('"subscriptionRequest" must be an object with "request" and "ownerEmail".'); return; }
+            for (const key of Object.keys(sr)) if (!['request', 'ownerEmail'].includes(key)) errors.push(`"subscriptionRequest.${key}" is not supported. Supported: request, ownerEmail. Other settings are in the GitHub Environment variable SUBSCRIPTION.`);
+            const request = text(sr.request).toLowerCase();
+            if (!['yes', 'no'].includes(request)) errors.push('"subscriptionRequest.request" must be "yes" or "no".');
+
+            // Same rules as the plan job of deploy.yml.
+            const environment = text(cfg.environment), workload = text(cfg.target?.workload), location = text(cfg.target?.location);
+            if (!['dev', 'qa', 'uat', 'prod'].includes(environment)) errors.push(`"environment" must be one of dev, qa, uat, prod (found "${environment}").`);
+            if (!/^(int-[a-z0-9]+-[a-z0-9]+(-[a-z0-9]+)*|app-[a-z0-9]+(-[a-z0-9]+)*|platform-svc|shared-infra)$/.test(workload)) errors.push(`"target.workload" must be int-<system>-<entity>, app-<name>, platform-svc or shared-infra in lowercase (found "${workload}").`);
+            if (workload.length > 45) errors.push('"target.workload" can have at most 45 characters for a subscription name.');
+            if (!/^[a-z0-9]+$/.test(location)) errors.push(`"target.location" must be an Azure region name such as eastus (found "${location}").`);
+            const owner = text(sr.ownerEmail);
+            if (request === 'yes' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(owner)) errors.push('"subscriptionRequest.ownerEmail" must be a valid email address when request is "yes".');
+            if (errors.length) { core.setFailed('input.json is invalid:\n- ' + errors.join('\n- ')); return; }
+
+            if (request === 'no') core.notice('input.json subscriptionRequest.request is "no": nothing to do.');
+            core.setOutput('request', request);
+            core.setOutput('environment', environment);
+            core.setOutput('workload', workload);
+            core.setOutput('location', location);
+            core.setOutput('owner-email', owner);
+            // Same pattern as modules/subscription/subscription.bicep; the create step verifies they match.
+            core.setOutput('alias', `sub-pike-${workload}-${environment}`);
+
+  subscription:
+    name: Create and configure the subscription
+    if: ${{ needs.plan.outputs.request == 'yes' }}
+    needs: plan
+    runs-on: [self-hosted, X64, Windows]
+    timeout-minutes: 90
+    environment: ${{ needs.plan.outputs.environment }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # No subscription is selected: the identity works at tenant and management group level until the new one exists.
+      - name: Azure login using OIDC
+        uses: azure/login@v2
+        with:
+          client-id: ${{ fromJSON(vars.SUBSCRIPTION || '{}').clientId || secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          allow-no-subscriptions: true
+
+      # Grouped variables (SUBSCRIPTION, ...) become the flat names the steps below read.
+      # See .github/scripts/expand-variables.js.
+      - name: Expand grouped variables
+        id: flat
+        uses: actions/github-script@v7
+        env:
+          VARS_JSON: ${{ toJSON(vars) }}
+        with:
+          script: |
+            const expand = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/expand-variables.js`);
+            core.setOutput('json', JSON.stringify(expand(JSON.parse(process.env.VARS_JSON || '{}'))));
+
+      # Everything that can be wrong is checked here, before a subscription is created: creation cannot be undone, only cancelled.
+      - name: Validate settings, resolve the owner and look for an existing subscription
+        id: check
+        uses: actions/github-script@v7
+        env:
+          FLAT_JSON: ${{ steps.flat.outputs.json }}
+          BILLING_SCOPE: ${{ secrets.AZURE_BILLING_SCOPE }}
+          OWNER_EMAIL: ${{ needs.plan.outputs.owner-email }}
+          ALIAS: ${{ needs.plan.outputs.alias }}
+        with:
+          script: |
+            const vars = JSON.parse(process.env.FLAT_JSON || '{}');
+            const v = n => String(vars[n] ?? '').trim();
+            const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+            const errors = [];
+            if (!/^[A-Za-z0-9_.()-]{1,90}$/.test(v('SUBSCRIPTION_MANAGEMENT_GROUP_ID'))) errors.push('SUBSCRIPTION.managementGroupId must be the ID (name) of an existing management group, not its display name or resource ID.');
+            if (!['DevTest', 'Production'].includes(v('SUBSCRIPTION_WORKLOAD_TYPE'))) errors.push('SUBSCRIPTION.workloadType must be DevTest or Production.');
+            if (!GUID.test(v('SUBSCRIPTION_OWNER_ROLE_DEFINITION_ID'))) errors.push('SUBSCRIPTION.ownerRoleDefinitionId must be a role definition GUID.');
+            if (v('SUBSCRIPTION_DISPLAY_NAME').length > 63) errors.push('SUBSCRIPTION.displayName can have at most 63 characters.');
+            let roles = [];
+            try { roles = JSON.parse(v('SUBSCRIPTION_ROLE_ASSIGNMENTS') || '[]'); } catch { roles = null; }
+            if (!Array.isArray(roles) || roles.some(r => !r || !GUID.test(r.principalId) || !GUID.test(r.roleDefinitionGuid) || !['User', 'Group', 'ServicePrincipal'].includes(r.principalType))) {
+              errors.push('SUBSCRIPTION.roleAssignments must be a JSON array of {"principalId":"<object ID>","principalType":"User|Group|ServicePrincipal","roleDefinitionGuid":"<GUID>"}.');
+            }
+            let tags = null;
+            try { tags = JSON.parse(v('RESOURCE_TAGS')); } catch { /* reported below */ }
+            const missing = ['owner', 'cost-center', 'data-class'].filter(k => !String(tags?.[k] ?? '').trim());
+            if (missing.length) errors.push(`AZURE_CONTEXT.tags is missing required tag(s): ${missing.join(', ')}.`);
+            // Microsoft Customer Agreement (invoice section) or Enterprise Agreement (enrollment account). The value is never printed.
+            const billing = String(process.env.BILLING_SCOPE || '').trim();
+            if (!/^\/providers\/Microsoft\.Billing\/billingAccounts\/[^/]+\/(billingProfiles\/[^/]+\/invoiceSections|enrollmentAccounts)\/[^/]+$/i.test(billing)) {
+              errors.push('The secret AZURE_BILLING_SCOPE must be /providers/Microsoft.Billing/billingAccounts/<account>/billingProfiles/<profile>/invoiceSections/<section> (or .../enrollmentAccounts/<account> for an Enterprise Agreement).');
+            }
+            if (errors.length) { core.setFailed('Subscription settings are invalid:\n- ' + errors.join('\n- ')); return; }
+
+            const az = (args) => exec.getExecOutput('az', args, { ignoreReturnCode: true, silent: true });
+            const owner = await az(['ad', 'user', 'show', '--id', process.env.OWNER_EMAIL, '--query', 'id', '-o', 'tsv']);
+            if (owner.exitCode !== 0 || !GUID.test(owner.stdout.trim())) { core.setFailed('Could not resolve subscriptionRequest.ownerEmail to a Microsoft Entra user.'); return; }
+            core.setOutput('owner-id', owner.stdout.trim().toLowerCase());
+
+            // Existing alias = this subscription was already created: skip stage 1. Any answer other than "not found" stops
+            // the run, so an unreadable alias never leads to a second subscription.
+            const alias = await az(['rest', '--method', 'get', '--url', `https://management.azure.com/providers/Microsoft.Subscription/aliases/${process.env.ALIAS}?api-version=2021-10-01`, '-o', 'json']);
+            if (alias.exitCode === 0) {
+              const state = JSON.parse(alias.stdout || '{}').properties?.provisioningState;
+              if (state === 'Failed') { core.setFailed(`The alias ${process.env.ALIAS} exists in state Failed. Delete it (az account alias delete --name ${process.env.ALIAS}) and run again.`); return; }
+              core.notice(`${process.env.ALIAS} already exists: creation is skipped and the configuration is applied again.`);
+              core.setOutput('exists', 'true');
+              return;
+            }
+            if (!/NotFound|Not Found|\b404\b/i.test(alias.stderr)) { core.setFailed(`The alias ${process.env.ALIAS} could not be checked, so nothing was created. Check the identity's permissions.`); return; }
+
+            // Azure accepts duplicate display names. One that this identity can see was created outside this workflow.
+            const name = v('SUBSCRIPTION_DISPLAY_NAME') || process.env.ALIAS;
+            let url = 'https://management.azure.com/subscriptions?api-version=2022-12-01';
+            while (url) {
+              const page = await az(['rest', '--method', 'get', '--url', url, '-o', 'json']);
+              if (page.exitCode !== 0) { core.setFailed('The existing subscriptions could not be listed, so nothing was created.'); return; }
+              const body = JSON.parse(page.stdout || '{}');
+              if ((body.value || []).some(s => String(s.displayName).toLowerCase() === name.toLowerCase())) { core.setFailed(`A subscription named "${name}" already exists without the alias ${process.env.ALIAS}. Choose another target.workload or SUBSCRIPTION.displayName.`); return; }
+              url = body.nextLink || '';
+            }
+            core.setOutput('exists', 'false');
+
+      - name: Stage 1 - Create the subscription
+        id: create
+        if: ${{ steps.check.outputs.exists == 'false' }}
+        uses: ./.github/actions/deploy-bicep
+        with:
+          template: modules/subscription/subscription.bicep
+          scope: managementGroup
+          management-group-id: ${{ fromJSON(steps.flat.outputs.json).SUBSCRIPTION_MANAGEMENT_GROUP_ID }}
+          location: ${{ needs.plan.outputs.location }}
+          deployment-name: pike-subscription-${{ github.run_id }}-${{ github.run_attempt }}
+          expected-name: ${{ needs.plan.outputs.alias }}
+          vars-json: ${{ steps.flat.outputs.json }}
+          values: |
+            environmentName=${{ needs.plan.outputs.environment }}
+            workload=${{ needs.plan.outputs.workload }}
+            displayName=${{ fromJSON(steps.flat.outputs.json).SUBSCRIPTION_DISPLAY_NAME }}
+          variables: |
+            workloadType=SUBSCRIPTION_WORKLOAD_TYPE
+          secure-values: |
+            billingScope=${{ secrets.AZURE_BILLING_SCOPE }}
+
+      # A new subscription reports Enabled at once, but Azure Resource Manager can answer "not found" for much longer
+      # (Joel measured 13 to more than 29 minutes). Checked every 45 seconds, for at most 30 minutes.
+      - name: Wait until the subscription is usable
+        id: ready
+        uses: actions/github-script@v7
+        env:
+          ALIAS: ${{ needs.plan.outputs.alias }}
+        with:
+          script: |
+            const get = async (url) => {
+              const r = await exec.getExecOutput('az', ['rest', '--method', 'get', '--url', `https://management.azure.com${url}`, '-o', 'json'], { ignoreReturnCode: true, silent: true });
+              return r.exitCode === 0 ? JSON.parse(r.stdout || '{}') : null;
+            };
+            let id = '';
+            for (let attempt = 1; attempt <= 40; attempt++) {
+              if (!id) {
+                id = String((await get(`/providers/Microsoft.Subscription/aliases/${process.env.ALIAS}?api-version=2021-10-01`))?.properties?.subscriptionId || '');
+                if (id) core.setSecret(id);
+              }
+              if (id && await get(`/subscriptions/${id}?api-version=2022-12-01`)) {
+                core.setOutput('id', id);
+                core.info(`Usable after ${attempt} check(s).`);
+                return;
+              }
+              core.info(`Not usable yet (check ${attempt} of 40).`);
+              if (attempt < 40) await new Promise(resolve => setTimeout(resolve, 45000));
+            }
+            core.setFailed(`${process.env.ALIAS} was created but is not usable yet. This is an Azure delay, not a configuration error. Run the workflow again later: creation is skipped and the configuration is applied.`);
+
+      # Signs in again so the Azure CLI session includes the new subscription and stage 2 is deployed to it.
+      - name: Azure login to the new subscription (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ fromJSON(vars.SUBSCRIPTION || '{}').clientId || secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ steps.ready.outputs.id }}
+
+      - name: Stage 2 - Management group, tags and RBAC
+        id: configure
+        uses: ./.github/actions/deploy-bicep
+        with:
+          template: modules/subscription/subscriptionConfig.bicep
+          scope: subscription
+          location: ${{ needs.plan.outputs.location }}
+          deployment-name: pike-subscription-config-${{ github.run_id }}-${{ github.run_attempt }}
+          vars-json: ${{ steps.flat.outputs.json }}
+          values: |
+            environmentName=${{ needs.plan.outputs.environment }}
+            workload=${{ needs.plan.outputs.workload }}
+            ownerPrincipalId=${{ steps.check.outputs.owner-id }}
+            roleAssignments=${{ fromJSON(steps.flat.outputs.json).SUBSCRIPTION_ROLE_ASSIGNMENTS || '[]' }}
+          variables: |
+            managementGroupId=SUBSCRIPTION_MANAGEMENT_GROUP_ID
+            ownerRoleDefinitionGuid=SUBSCRIPTION_OWNER_ROLE_DEFINITION_ID
+            tags=RESOURCE_TAGS
+
+      - name: Summary
+        if: ${{ always() }}
+        uses: actions/github-script@v7
+        env:
+          ALIAS: ${{ needs.plan.outputs.alias }}
+          EXISTS: ${{ steps.check.outputs.exists }}
+          CREATE: ${{ steps.create.outputs.status }}
+          CREATE_ERROR: ${{ steps.create.outputs.error }}
+          READY: ${{ steps.ready.outcome }}
+          CONFIGURE: ${{ steps.configure.outputs.status }}
+          CONFIGURE_ERROR: ${{ steps.configure.outputs.error }}
+        with:
+          script: |
+            const E = process.env, cell = s => String(s || '').replace(/\|/g, '/');
+            const create = E.EXISTS === 'true' ? 'Skipped (already exists)' : (E.CREATE || 'NotRun');
+            await core.summary.addRaw(`## Subscription ${E.ALIAS}\n\n| Stage | Status | Detail |\n|---|---|---|\n` +
+              `| Create | ${create} | ${cell(E.CREATE_ERROR)} |\n| Usable | ${E.READY || 'NotRun'} | |\n| Management group, tags, RBAC | ${E.CONFIGURE || 'NotRun'} | ${cell(E.CONFIGURE_ERROR)} |\n\n` +
+              'The subscription ID is not printed. Find it in the Azure portal under Subscriptions.\n').write();

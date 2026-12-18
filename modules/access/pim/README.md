@@ -43,6 +43,97 @@ flowchart LR
 
 ---
 
+## 🔑 PIM identity — who submits the request
+
+Submitting a request needs `Microsoft.Authorization/roleEligibilityScheduleRequests/write` at the subscription. **Creating a managed identity grants nothing by itself**, so [pimIdentity.bicep](pimIdentity.bicep) creates the identity *and* its access:
+
+| Created | Name |
+|---|---|
+| User-assigned managed identity | `id-pim-pike-<env>` |
+| GitHub OIDC federated credential (no client secret) | `github-<env>` |
+| Custom role, limited to PIM eligibility requests and the deployment that carries them | `PIKE PIM Operator (<subscription name>)` |
+| **Active** assignment of that role at the subscription | GUID |
+
+The assignment is active because Azure does not allow *eligible* assignments for managed identities: they cannot perform the activation step.
+
+```mermaid
+flowchart LR
+    O["Subscription Owner<br/>(once, by hand)"] --> M["pimIdentity.bicep"]
+    M --> I["id-pim-pike-&lt;env&gt;"]
+    M --> R["PIKE PIM Operator<br/>at the subscription"]
+    I --> R
+    C["RBAC_CONFIG.pimClientId"] --> J["access.yml → pim job"]
+    I -. "clientId output" .-> C
+    J -->|"OIDC sign-in"| E["Eligibility request<br/>for the user"]
+```
+
+**Set it up (once per environment).** A subscription Owner runs this, not the workflow: it creates a role, and a pipeline that can create roles would not need a restricted identity.
+
+```bash
+az deployment group create --resource-group <resource group> --name pike-pim-identity \
+  --template-file modules/access/pim/pimIdentity.bicep \
+  --parameters environmentName=<env> workload=<workload> githubRepository=<owner>/<repository> \
+               tags='{"owner":"<owner>","cost-center":"<cost-center>","data-class":"<data-class>"}'
+
+az deployment group show --resource-group <resource group> --name pike-pim-identity \
+  --query properties.outputs.clientId.value -o tsv
+```
+
+Put the client ID in `RBAC_CONFIG` as `pimClientId`. While it is empty, the job signs in with `AZURE_CLIENT_ID` as before, and that identity then needs User Access Administrator in addition to Contributor (or Owner).
+
+| Parameter | Required | Notes |
+|---|---|---|
+| `environmentName`, `workload`, `githubRepository`, `tags` | Yes | |
+| `location` | No | Default: region of the resource group |
+| `federatedSubject` | No | Only when the organization customizes the GitHub OIDC subject |
+| `pimOperatorRoleDefinitionId` | No | Use an existing role instead of creating one |
+
+> ⚠️ **Remaining risk.** The role can make anyone eligible for any role in the subscription, Owner included; Azure offers no condition to limit this. Any job that runs in the GitHub Environment can sign in as the identity. Use required reviewers and restrict the deployment branches.
+
+### Access GitHub needs
+
+Two identities take part. **With the PIM identity (recommended):**
+
+| Identity | Access | Where | Given by |
+|---|---|---|---|
+| PIM identity (`pimClientId`) | Role *PIKE PIM Operator* | Subscription | `pimIdentity.bicep`, automatically |
+| PIM identity | Federated credential for this repository and GitHub Environment | The identity | `pimIdentity.bicep`, automatically |
+| `AZURE_CLIENT_ID` | Microsoft Graph **application** permission `User.Read.All`, with admin consent: finds the user behind `requestorEmail` | App registration | Privileged Role Administrator |
+| `AZURE_CLIENT_ID` | Contributor and its own federated credential: the deploy job runs before the PIM job | Subscription, app registration | Already needed by every run |
+
+**Without the PIM identity**, `AZURE_CLIENT_ID` submits the request itself and also needs **User Access Administrator** on the subscription, *in addition to* Contributor. *Role Based Access Control Administrator* is **not** enough: it covers role assignments, not PIM eligibility requests.
+
+**People:**
+
+| Who | Needs | For |
+|---|---|---|
+| The person who deploys `pimIdentity.bicep` | **Owner** on the subscription | Once: create the identity, the custom role and its assignment |
+| The user who receives the eligible role | An Entra user account and a licence that covers PIM (Entra ID P2 or ID Governance) | Activate the role |
+| Approvers | Named in the PIM settings of the role | Only when the role needs approval |
+
+Check the PIM identity:
+
+```bash
+az role assignment list --assignee <pimClientId> --scope /subscriptions/<subscription ID> \
+  --query "[].{role:roleDefinitionName, scope:scope}" -o table
+```
+
+Exactly one row is expected: *PIKE PIM Operator*.
+
+### Compared with Joel's `Pike-Platform`
+
+| Area | Joel | Before | Now |
+|---|---|---|---|
+| Identity | Dedicated `id-iac-pim` | None: the shared `AZURE_CLIENT_ID` | Dedicated `id-pim-pike-<env>` |
+| Principal ID | Module output, copied into a parameter file | — | Read from the identity inside the deployment |
+| Role | Custom role: eligibility and activation policy | Nothing assigned; Owner or User Access Administrator assumed | Custom role: eligibility only |
+| Scope | One assignment per subscription | Subscription (request only) | One assignment per subscription |
+| Who is made eligible | Groups, permanently | Users, for a limited time | Unchanged |
+| Repeated request | Reads the live state first | Failed with `RoleAssignmentExists` | Reads the live state first |
+| PIM role settings | Written by a script | Not written | Not written; set them in the portal |
+
+---
+
 ## What is PIM?
 
 Privileged Identity Management (PIM) controls **privileged access**:
@@ -67,7 +158,10 @@ flowchart TD
     LOGIN --> CHK{"PIM_JUSTIFICATION set?"}
     CHK -- "no" --> F1["Failed"]
     CHK -- "yes" --> RES["az ad user show → Entra object ID"]
-    RES --> DEPLOY["deploy-bicep: check requestType / duration<br/>against pim.bicep allowed values → What-If → create"]
+    RES --> ID["Sign in as the PIM identity<br/>(when RBAC_CONFIG.pimClientId is set)"]
+    ID --> LIVE{"AdminAssign and<br/>already eligible?"}
+    LIVE -- "yes" --> SKIP["Skipped, nothing submitted"]
+    LIVE -- "no" --> DEPLOY["deploy-bicep: check requestType / duration<br/>against pim.bicep allowed values → What-If → create"]
     DEPLOY --> ELIG["Role eligibility schedule<br/>(subscription scope)"]
     ELIG --> USER(["User activates the role<br/>in the Azure portal when needed"])
 
@@ -75,7 +169,7 @@ flowchart TD
     classDef step fill:#dbeafe,stroke:#2563eb,color:#172554
     classDef bad fill:#ffe4e6,stroke:#e11d48,color:#881337
     class IN io
-    class DEP,JOB,LOGIN,RES,DEPLOY,ELIG step
+    class DEP,JOB,LOGIN,RES,ID,DEPLOY,ELIG,SKIP step
     class F1 bad
 ```
 
@@ -98,7 +192,8 @@ This is **not** a `resourceTargets` key: it adds no entry to the deployment plan
 |---|---|
 | Subscription (GitHub Environment) | Scope of the eligibility |
 | Entra **user** in `requestorEmail` | Resolved with `az ad user show`; only users are supported |
-| Workflow identity permissions | Must be allowed to create role eligibility schedule requests at subscription scope (e.g. *User Access Administrator* / *Owner*), plus Microsoft Graph user read |
+| Identity that submits the request | The PIM identity (role *PIKE PIM Operator*), or `AZURE_CLIENT_ID` when `pimClientId` is empty. See [Access GitHub needs](#access-github-needs) |
+| `AZURE_CLIENT_ID` | Microsoft Graph user read, to resolve the email. The PIM identity needs no Graph permission |
 | Microsoft Entra ID P2 (or Governance) licence | Required for PIM |
 
 PIM does **not** depend on any resource from the deployment plan.
@@ -128,6 +223,7 @@ Set these in **GitHub → Settings → Environments → `<env>` → Environment 
 | `PIM_REQUEST_TYPE` | Yes | owner to provide | `AdminAssign`, `AdminUpdate`, `AdminRemove`, `AdminExtend`, `AdminRenew` |
 | `PIM_MAX_DURATION` | Yes | owner to provide | ISO 8601 duration from the module's allowed list, e.g. `P90D` |
 | `PIM_JUSTIFICATION` | Yes | owner to provide | The job fails if it is empty |
+| `PIM_CLIENT_ID` | No | `""` | `RBAC_CONFIG.pimClientId`: client ID of the PIM identity. Empty = `AZURE_CLIENT_ID` |
 
 Secrets: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` (OIDC login, shared with every job).
 
@@ -145,6 +241,8 @@ Secrets: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` (OIDC log
 | File | Status |
 |---|---|
 | [pim.bicep](pim.bicep) | ✅ Used by `access.yml` |
+| [pimIdentity.bicep](pimIdentity.bicep) | ✅ Run once by a subscription Owner: the PIM identity |
+| [pimIdentitySubscriptionAccess.bicep](pimIdentitySubscriptionAccess.bicep) | ✅ Called by `pimIdentity.bicep`: role and role assignment |
 | [pim-policy-settings.bicepparam](pim-policy-settings.bicepparam) | 📝 Policy *intent* (Owner / User Access Administrator, Entra roles, PIM for Groups). **Not used by the workflow** and not written to Azure. |
 | [pim.json](pim.json) | ⚠️ An older compiled ARM template. Its parameters (e.g. `roleDefinitionId`) no longer match `pim.bicep` (`roleDefinitionGuid`). The workflow deploys the `.bicep` file, not this one. |
 
@@ -152,7 +250,7 @@ Secrets: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` (OIDC log
 
 ## Behaviour notes
 
-- **Not idempotent:** the request name includes `startDateTime` (`utcNow()`), so every run submits a **new** request. Submitting `AdminAssign` for a user who is already eligible for the same role and scope fails with `RoleAssignmentExists`. Use `AdminExtend` or `AdminRenew` for that case.
+- **Re-runs:** the request name includes `startDateTime` (`utcNow()`), so `pim.bicep` itself always submits a **new** request. The workflow reads the live eligibility first: with `AdminAssign`, a user who is already eligible is reported as `Skipped`. Use `AdminExtend` or `AdminRenew` to change the end date. A direct deployment of `pim.bicep` has no such check and fails with `RoleAssignmentExists`.
 - **Role settings** (activation duration, MFA, approval, ticket info) are **not** configured by this module. They come from the PIM settings of the role in the subscription.
 - The comments in `pim.bicep` mention a "PowerShell runner" that validates the policy. In the current workflow, `access.yml` sets `requestPolicyValidated=true` itself, after checking the justification and the allowed values. No PowerShell is run.
 

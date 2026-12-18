@@ -4,14 +4,14 @@ GitHub Environment: **dev** (all modules, including Service Bus). Existing value
 
 ## To Add Now
 
-The 46 GitHub variables to create:
+The 47 GitHub variables to create:
 - Rows 1-44 go in the `dev` environment: 40 module groups (JSON objects) and 4 Container App configs (one per app).
 - Rows 35-44 are needed only when their `resourceTargets` key in `input.json` is `yes`. Row 44 (`DRIFT_DETECTION`) is also read by every drift check.
 - Rows 45-46 are optional **repository variables** (Settings → Secrets and variables → Actions → *Variables* → **Repository variables**), not `dev` environment variables, because the drift workflow reads them before any environment is selected. `false` (or not set) = off. Every optional setting is defined in its group with the module's default value, so the run passes each one explicitly and never reports "keeps the module default". `LOG_ANALYTICS_WORKSPACE_ID` is `LOG_ANALYTICS` → `workspaceId`.
 
 | S.No | GitHub Variable | Value |
 |---|---|---|
-| 1 | `RBAC_CONFIG` | `{"pimReaderRoleDefinitionId":"acdd72a7-3385-48ef-bd42-f606fba81ae7","readerRoleDefinitionId":"acdd72a7-3385-48ef-bd42-f606fba81ae7","scope":"resourceGroup"}` |
+| 1 | `RBAC_CONFIG` | `{"pimReaderRoleDefinitionId":"acdd72a7-3385-48ef-bd42-f606fba81ae7","readerRoleDefinitionId":"acdd72a7-3385-48ef-bd42-f606fba81ae7","scope":"resourceGroup","pimRequestType":"AdminAssign","pimMaxDuration":"P90D","pimJustification":"<business reason / ticket number>","pimClientId":""}` |
 | 2 | `AZURE_CONTEXT` | `{"tags":{"owner":"<owner>","cost-center":"<cost-center>","data-class":"<data-class>","ManagedBy":"Bicep"}}` |
 | 3 | `VIRTUAL_NETWORK` | `{"addressPrefixes":["10.40.0.0/16"],"dnsServers":[]}` |
 | 4 | `SUBNET` | `{"addressPrefix":"10.40.1.0/24","privateEndpointNetworkPolicies":"Enabled","privateLinkServiceNetworkPolicies":"Enabled","serviceEndpoints":[]}` |
@@ -57,10 +57,20 @@ The 46 GitHub variables to create:
 | 44 | `DRIFT_DETECTION` | `{"clientId":"","readerScope":"resourceGroup","whatIfRoleDefinitionId":"","federatedSubject":"","ignoredChanges":[]}` |
 | 45 | `DRIFT_DETECT_ENABLED` *(repository variable, optional)* | `false` |
 | 46 | `DRIFT_DETECT_OPEN_ISSUE` *(repository variable, optional)* | `false` |
+| 47 | `SUBSCRIPTION` | `{"managementGroupId":"<management group ID>","workloadType":"DevTest","ownerRoleDefinitionId":"<role definition GUID>","displayName":"","roleAssignments":[],"clientId":""}` |
+
+Row 1 (`RBAC_CONFIG`), PIM keys:
+- They are read only when `accessRequests.pim.request` = `yes`. `AdminAssign` and `P90D` are *proposed*; the access owner decides them. Replace the `pimJustification` placeholder with a real reason.
+- `pimClientId` is filled in after a subscription Owner has deployed the PIM identity once: it is the `clientId` output of `id-pim-pike-dev` (see [modules/access/pim/README.md](../modules/access/pim/README.md)). Empty = requests are submitted with `AZURE_CLIENT_ID`, which then needs User Access Administrator in addition to Contributor.
 
 Rows 45-46:
 - `DRIFT_DETECT_ENABLED` = `true` turns on the weekly drift check (Mondays 04:00 UTC). A manual run of *PIKE Drift Detection* always works, whatever this value is.
 - `DRIFT_DETECT_OPEN_ISSUE` = `true` makes scheduled runs open or update the issue "PIKE drift detected" when drift is found, and close it when a later check is clean.
+
+Row 47 (`SUBSCRIPTION`):
+- It goes in the `dev` environment, and is needed only to create a new subscription with the workflow *PIKE Azure Subscription Creation*. The deployment workflow does not read it.
+- Replace both placeholders; the workflow rejects them before it creates anything. `workloadType` is `DevTest` (*proposed*) or `Production`.
+- It also needs the secret `AZURE_BILLING_SCOPE` (see [Secrets to Add](#secrets-to-add)). Details: [modules/subscription/README.md](../modules/subscription/README.md).
 
 ---
 
@@ -80,8 +90,11 @@ GitHub secrets go in **Settings → Environments → dev → Environment secrets
 | 8 | `VM_ADMIN_PASSWORD` | When any virtual machine is `yes`. | Administrator password (plain text, not JSON). |
 | 9 | `CONTAINER_APP_BACKEND_SECRETS`, `CONTAINER_APP_FRONTEND_SECRETS`, `CONTAINER_APP_RUNTIME_SECRETS` | Not needed with the current configs. Only when an app config uses `secretRef` for a secret that is neither in Key Vault nor in another secret. | `{"<secret name>":"<value>"}` |
 | 10 | `MONITOR_ALERTS_WEBHOOKS` | Optional. Only when `monitorAlerts` is `yes` and the action group should also call webhooks (Teams, ITSM). A webhook URL carries its token, so it is a secret, not a variable. Not set = email receivers only. | `{"<receiver name>":"https://<webhook URL>"}` |
+| 11 | `AZURE_BILLING_SCOPE` | Only to create a new subscription (*PIKE Azure Subscription Creation*). The identity that signs in needs the billing role *Azure subscription creator* on this invoice section. | `/providers/Microsoft.Billing/billingAccounts/<account>/billingProfiles/<profile>/invoiceSections/<section>` (plain text, not JSON) |
 
-**For the next run:** secrets 1-3 (already set), `KEY_VAULT_SECRETS` with at least `runtime-key`, and `CONTAINER_APP_POSTGRESQL_SECRETS`. Add the passwords (6-8) only for the resources you set to `yes`.
+**For the next run:** secrets 1-3 (already set), `KEY_VAULT_SECRETS` with at least `runtime-key`, and `CONTAINER_APP_POSTGRESQL_SECRETS`. Add the passwords (6-8) only for the resources you set to `yes`, and `AZURE_BILLING_SCOPE` (11) only before you create a subscription.
+
+The PIM identity needs **no** secret: it signs in with OIDC. Its client ID (`RBAC_CONFIG.pimClientId`) and `SUBSCRIPTION.clientId` are variables.
 
 ### How `KEY_VAULT_SECRETS` works
 
@@ -94,7 +107,7 @@ GitHub secrets go in **Settings → Environments → dev → Environment secrets
 
 ---
 
-**Total:** 302 variables (96 existing, 206 added). GitHub allows 100 variables per environment.
+**Total:** 312 variables (96 existing, 216 added). GitHub allows 100 variables per environment.
 
 The private DNS zone and private endpoint modules have no variables of their own. Their switches are in the Container Registry, Container Apps Environment, Service Bus, PostgreSQL, Data Factory, Event Grid, Redis and Data Lake groups.
 
@@ -110,6 +123,10 @@ Grouped format: the workflow reads these as one JSON variable per module group (
 | 2 | `RBAC_READER_ROLE_DEFINITION_ID` | `acdd72a7-3385-48ef-bd42-f606fba81ae7` |
 | 3 | `RBAC_SCOPE` | `resourceGroup` |
 | 4 | `RESOURCE_TAGS` | `{"owner":"<owner>","cost-center":"<cost-center>","data-class":"<data-class>","ManagedBy":"Bicep"}` *(fill in the placeholders)* |
+| 303 | `PIM_REQUEST_TYPE` | `AdminAssign` *(proposed)*: or `AdminUpdate`, `AdminRemove`, `AdminExtend`, `AdminRenew` |
+| 304 | `PIM_MAX_DURATION` | `P90D` *(proposed)*: ISO 8601 duration from the list in `modules/access/pim/pim.bicep` |
+| 305 | `PIM_JUSTIFICATION` | `<business reason / ticket number>` *(fill in)*: required when `accessRequests.pim.request` = `yes` |
+| 306 | `PIM_CLIENT_ID` | `""` *(optional, fill in after the PIM identity is deployed)*: the `clientId` output of `id-pim-pike-dev`; empty = PIM requests are submitted with `AZURE_CLIENT_ID` |
 
 ### Virtual Network
 
@@ -591,13 +608,26 @@ Grouped format: the workflow reads these as one JSON variable per module group (
 | 301 | `DRIFT_DETECTION_FEDERATED_SUBJECT` | `""` *(optional, module default)*: empty = `repo:<owner>/<repository>:environment:dev` |
 | 302 | `DRIFT_DETECTION_IGNORED_CHANGES` | `[]` *(optional)*: known What-If noise, `[{"resourceType":"<type>","path":"<property path>","reason":"<why>"}]` |
 
+### Azure Subscription
+
+Read only by *PIKE Azure Subscription Creation*.
+
+| S.No | Environment Variable | Value |
+|---|---|---|
+| 307 | `SUBSCRIPTION_MANAGEMENT_GROUP_ID` | `<management group ID>` *(fill in)*: the ID (name), not the display name |
+| 308 | `SUBSCRIPTION_WORKLOAD_TYPE` | `DevTest` *(proposed)*: or `Production` |
+| 309 | `SUBSCRIPTION_OWNER_ROLE_DEFINITION_ID` | `<role definition GUID>` *(fill in)*: role given to `subscriptionRequest.ownerEmail` |
+| 310 | `SUBSCRIPTION_DISPLAY_NAME` | `""` *(optional, module default)*: empty = `sub-pike-<workload>-<env>` |
+| 311 | `SUBSCRIPTION_ROLE_ASSIGNMENTS` | `[]` *(optional, module default)*: `[{"principalId":"<object ID>","principalType":"Group","roleDefinitionGuid":"<GUID>"}]` |
+| 312 | `SUBSCRIPTION_CLIENT_ID` | `""` *(optional)*: client ID of a separate identity with the billing role; empty = `AZURE_CLIENT_ID` |
+
 ---
 
 ## Proposed Variable Division by Resource
 
 | # | Proposed Variable | Resource | Settings Included (Flat Names After Expansion) | Count |
 |---|---|---|---|---|
-| 1 | `RBAC_CONFIG` | Role assignments | `PIM_READER_ROLE_DEFINITION_ID`, `RBAC_READER_ROLE_DEFINITION_ID`, `RBAC_SCOPE` | 3 |
+| 1 | `RBAC_CONFIG` | Role assignments | `PIM_READER_ROLE_DEFINITION_ID`, `RBAC_READER_ROLE_DEFINITION_ID`, `RBAC_SCOPE`, `PIM_REQUEST_TYPE`, `PIM_MAX_DURATION`, `PIM_JUSTIFICATION`, `PIM_CLIENT_ID` | 7 |
 | 2 | `AZURE_CONTEXT` | Subscription and tenant | `RESOURCE_TAGS` | 1 |
 | 3 | `VIRTUAL_NETWORK` | Virtual network | `VNET_ADDRESS_PREFIXES`, `VNET_DNS_SERVERS` | 2 |
 | 4 | `SUBNET` | Default subnet | `SUBNET_ADDRESS_PREFIX`, `SUBNET_PRIVATE_ENDPOINT_NETWORK_POLICIES`, `SUBNET_PRIVATE_LINK_SERVICE_NETWORK_POLICIES`, `SUBNET_SERVICE_ENDPOINTS` | 4 |
@@ -641,8 +671,9 @@ Grouped format: the workflow reads these as one JSON variable per module group (
 | 42 | `FUNCTION_APP` | Function App (Flex Consumption) | `FUNCTION_APP_RUNTIME_NAME`, `FUNCTION_APP_RUNTIME_VERSION`, `FUNCTION_APP_INSTANCE_MEMORY_MB`, `FUNCTION_APP_MAXIMUM_INSTANCE_COUNT`, `FUNCTION_APP_ALWAYS_READY`, `FUNCTION_APP_ZONE_REDUNDANT`, `FUNCTION_APP_STORAGE_SKU`, `FUNCTION_APP_PUBLIC_NETWORK_ACCESS`, `FUNCTION_APP_ALLOWED_IP_RANGES`, `FUNCTION_APP_SUBNET_ID`, `FUNCTION_APP_SUBNET_ADDRESS_PREFIX`, `FUNCTION_APP_APPLICATION_INSIGHTS_RESOURCE_ID`, `FUNCTION_APP_APP_SETTINGS` | 13 |
 | 43 | `MONITOR_ALERTS` | Azure Monitor alerts | `MONITOR_ALERTS_DEPLOY_ACTION_GROUP`, `MONITOR_ALERTS_ACTION_GROUP_SHORT_NAME`, `MONITOR_ALERTS_EMAIL_RECEIVERS`, `MONITOR_ALERTS_EXISTING_ACTION_GROUP_IDS`, `MONITOR_ALERTS_METRIC_ALERTS`, `MONITOR_ALERTS_LOG_ALERTS`, `MONITOR_ALERTS_ACTIVITY_LOG_ALERTS` | 7 |
 | 44 | `DRIFT_DETECTION` | Drift detection identity and drift checks | `DRIFT_DETECTION_CLIENT_ID`, `DRIFT_DETECTION_READER_SCOPE`, `DRIFT_DETECTION_WHAT_IF_ROLE_DEFINITION_ID`, `DRIFT_DETECTION_FEDERATED_SUBJECT`, `DRIFT_DETECTION_IGNORED_CHANGES` | 5 |
+| 47 | `SUBSCRIPTION` | New Azure subscription | `SUBSCRIPTION_MANAGEMENT_GROUP_ID`, `SUBSCRIPTION_WORKLOAD_TYPE`, `SUBSCRIPTION_OWNER_ROLE_DEFINITION_ID`, `SUBSCRIPTION_DISPLAY_NAME`, `SUBSCRIPTION_ROLE_ASSIGNMENTS`, `SUBSCRIPTION_CLIENT_ID` | 6 |
 
-**Total:** 40 grouped variables + 4 per-app Container App variables = 44 variables, 300 settings. `LOG_ANALYTICS_WORKSPACE_ID` is in `LOG_ANALYTICS` as `workspaceId`. Secrets are not counted.
+**Total:** 41 grouped variables + 4 per-app Container App variables = 45 variables, 310 settings. `LOG_ANALYTICS_WORKSPACE_ID` is in `LOG_ANALYTICS` as `workspaceId`. Secrets are not counted.
 
 ---
 

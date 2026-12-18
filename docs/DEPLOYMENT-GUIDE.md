@@ -27,8 +27,9 @@ The workflow runs **only the resources set to `yes`, plus the prerequisites they
    | `CONTAINER_APP_<ROLE>_SECRETS` | Optional, Container Apps (for example `{"postgres-password":"<value>"}`) |
    | `KEY_VAULT_SECRETS` | A Container App config reads a Key Vault secret (`keyVaultUrl`). JSON object of name → value, for example `{"runtime-key":"<value>","database-url":"<connection string>"}`; the workflow writes them into the vault with the Key Vault |
    | `MONITOR_ALERTS_WEBHOOKS` | Optional, `monitorAlerts` = `yes` with webhook receivers: `{"<receiver name>":"https://<webhook URL>"}` |
+   | `AZURE_BILLING_SCOPE` | Only to create a subscription with `subscription.yml` (see [modules/subscription/README.md](../modules/subscription/README.md)) |
 
-3. **Federated credential.** The Azure app registration behind `AZURE_CLIENT_ID` needs a federated credential for this repository and the environment `dev`, plus rights on the subscription. It needs Contributor to create resources, and User Access Administrator or Role Based Access Control Administrator when a module creates role assignments.
+3. **Federated credential.** The Azure app registration behind `AZURE_CLIENT_ID` needs a federated credential for this repository and the environment `dev`, plus rights on the subscription. It needs Contributor to create resources, and additionally User Access Administrator or Role Based Access Control Administrator when a module creates role assignments. The full list is in the [main README](../README.md#access-github-needs).
 4. **Variables** in `dev`: one JSON variable per module group (44 in total). Rows 35-44 are needed only when their `resourceTargets` key is `yes`: `BASTION`, `LOGIC_APP`, `DATA_LAKE`, `COMMUNICATION_SERVICES`, `POWER_BI_EMBEDDED`, `FABRIC_CAPACITY`, `AKS`, `FUNCTION_APP`, `MONITOR_ALERTS` and `DRIFT_DETECTION`. `DRIFT_DETECTION` is also read by every drift check. The full list and the values to enter are in [Dev_Environment_Variables.md](Dev_Environment_Variables.md) → *To Add Now*. Each key is described in [github-environment-variables.md](github-environment-variables.md).
    - Enter each JSON value on a **single line**.
    - `AZURE_CONTEXT` holds the tags. `owner`, `cost-center` and `data-class` are required, and the run stops if one is missing.
@@ -58,7 +59,8 @@ The workflow runs **only the resources set to `yes`, plus the prerequisites they
   "accessRequests": {
     "rbac": { "request": "no", "requestorEmail": "user@pike.com" },
     "pim":  { "request": "no", "requestorEmail": "user@pike.com" }
-  }
+  },
+  "subscriptionRequest": { "request": "no", "ownerEmail": "" }
 }
 ```
 
@@ -129,7 +131,7 @@ Three templates are **never re-applied once the resource exists**:
 | **Read input.json and build deployment plan** | Validates `input.json`, checks every resource name against the Microsoft length and character rules, and writes the ordered plan to the run summary | Invalid `input.json` or an invalid name |
 | **Azure login and environment context** | Signs in with OIDC, checks the subscription matches `AZURE_SUBSCRIPTION_ID`, checks the tags, and resolves the resource group and its name seed | Sign-in, subscription or tag problems |
 | **Deploy resources (sequential plan)** | Expands the grouped variables, picks available SKUs (VMs, PostgreSQL), checks variable combinations, then for each plan entry: validate → What-If → deploy. Imports container images into the registry when `CONTAINER_REGISTRY.imports` is set | Invalid variable combinations (before anything is deployed) |
-| **Access management** | RBAC / PIM requests, when `accessRequests.*.request` = `yes` | — |
+| **Access management** | RBAC / PIM requests, when `accessRequests.*.request` = `yes`. PIM needs a one-time set-up by a subscription Owner: [PIM identity](../modules/access/pim/README.md) | — |
 | **Deployment inventory CSV** | Builds the inventory of every plan entry, even after a failure | — |
 
 ## 6. Read the result

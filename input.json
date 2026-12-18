@@ -60,5 +60,9 @@
       "request": "no",
       "requestorEmail": "SKumarMunis-Hex-adm@pike.com"
     }
+  },
+  "subscriptionRequest": {
+    "request": "no",
+    "ownerEmail": ""
   }
 }

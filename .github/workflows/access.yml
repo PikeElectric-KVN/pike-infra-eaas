@@ -147,10 +147,10 @@ jobs:
     runs-on: [self-hosted, X64, Windows]
     environment: ${{ inputs.environment }}
     outputs:
-      status: ${{ steps.deploy.outputs.status || 'Failed' }}
+      status: ${{ steps.deploy.outputs.status || steps.live.outputs.status || 'Failed' }}
       resource-name: ${{ steps.deploy.outputs.resource-name }}
       resource-id: ${{ steps.deploy.outputs.resource-id }}
-      error: ${{ steps.deploy.outputs.error || steps.principal.outputs.error }}
+      error: ${{ steps.deploy.outputs.error || steps.live.outputs.error || steps.principal.outputs.error }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -181,11 +181,15 @@ jobs:
         env:
           PRINCIPAL_EMAIL: ${{ inputs.pim-requestor-email }}
           JUSTIFICATION: ${{ fromJSON(steps.flat.outputs.json).PIM_JUSTIFICATION }}
+          PIM_CLIENT_ID: ${{ fromJSON(steps.flat.outputs.json).PIM_CLIENT_ID }}
         with:
           script: |
             const fail = (m) => { core.setOutput('error', m); core.setFailed(m); };
             if (!(process.env.JUSTIFICATION || '').trim()) return fail('PIM_JUSTIFICATION must be set; PIM requests require a justification.');
             const guid = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+            const pimClientId = (process.env.PIM_CLIENT_ID || '').trim();
+            if (pimClientId && !guid.test(pimClientId)) return fail('RBAC_CONFIG.pimClientId must be the client ID (GUID) of the PIM identity, or empty.');
+            if (!pimClientId) core.notice('RBAC_CONFIG.pimClientId is not set: the PIM request is submitted with AZURE_CLIENT_ID, which then needs User Access Administrator on the subscription in addition to Contributor. See modules/access/pim/README.md (Access GitHub needs).');
             const who = (process.env.PRINCIPAL_EMAIL || '').trim();
             if (!who) return fail('input.json accessRequests.pim.requestorEmail is empty.');
             // The requestor is always a Microsoft Entra user.
@@ -196,10 +200,51 @@ jobs:
             core.info('Requestor resolved to a Microsoft Entra object ID (ID not printed).');
             core.setOutput('id', resolved.toLowerCase());
 
+      # From here on the job runs as the PIM identity (modules/access/pim/pimIdentity.bicep), which holds only the
+      # PIKE PIM Operator role. The requestor was resolved above with AZURE_CLIENT_ID, so the PIM identity needs no
+      # Microsoft Graph permission. Without RBAC_CONFIG.pimClientId the job keeps using AZURE_CLIENT_ID.
+      - name: Azure login as the PIM identity (OIDC)
+        if: ${{ fromJSON(steps.flat.outputs.json).PIM_CLIENT_ID != '' }}
+        uses: azure/login@v2
+        with:
+          client-id: ${{ fromJSON(steps.flat.outputs.json).PIM_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # Every request gets a new name, and Azure rejects AdminAssign for a user who is already eligible. Reading the live
+      # state first (as Joel's ci/pim/reconcile.py does) makes a re-run a no-op instead of a failed run.
+      - name: Check the live eligibility
+        id: live
+        uses: actions/github-script@v7
+        env:
+          PRINCIPAL_ID: ${{ steps.principal.outputs.id }}
+          ROLE_GUID: ${{ fromJSON(steps.flat.outputs.json).PIM_READER_ROLE_DEFINITION_ID }}
+          REQUEST_TYPE: ${{ fromJSON(steps.flat.outputs.json).PIM_REQUEST_TYPE }}
+        with:
+          script: |
+            if ((process.env.REQUEST_TYPE || '').trim() !== 'AdminAssign') return;
+            const az = (args) => exec.getExecOutput('az', args, { ignoreReturnCode: true, silent: true });
+            const account = await az(['account', 'show', '--query', 'id', '-o', 'tsv']);
+            const scope = `/subscriptions/${account.stdout.trim()}`.toLowerCase();
+            const r = await az(['rest', '--method', 'get', '--url', `https://management.azure.com${scope}/providers/Microsoft.Authorization/roleEligibilitySchedules`,
+              '--url-parameters', 'api-version=2020-10-01', '$filter=atScope()', '-o', 'json']);
+            // Not fatal: without the check Azure itself still rejects a duplicate request.
+            if (account.exitCode !== 0 || r.exitCode !== 0) { core.warning('The live PIM eligibility could not be read; the request is submitted without the check.'); return; }
+            const role = (process.env.ROLE_GUID || '').trim().toLowerCase();
+            const hit = (JSON.parse(r.stdout || '{}').value || []).map(s => s.properties || {}).find(p =>
+              String(p.scope || '').toLowerCase() === scope && (p.memberType || 'Direct') === 'Direct' &&
+              String(p.principalId || '').toLowerCase() === process.env.PRINCIPAL_ID && String(p.roleDefinitionId || '').toLowerCase().endsWith(`/${role}`));
+            if (!hit) return;
+            const message = `Already eligible for this role (until ${hit.endDateTime || 'removed'}); no request submitted. Use AdminExtend or AdminRenew to change the end date.`;
+            core.notice(message);
+            core.setOutput('status', 'Skipped');
+            core.setOutput('error', message);
+
       # requestType, duration and the role GUID are validated against the allowed values in
       # modules/access/pim/pim.bicep by the deploy action before anything is submitted.
       - name: Submit PIM eligibility request
         id: deploy
+        if: ${{ steps.live.outputs.status != 'Skipped' }}
         uses: ./.github/actions/deploy-bicep
         with:
           template: modules/access/pim/pim.bicep

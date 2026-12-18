@@ -39,7 +39,9 @@ flowchart TD
     LOGIN --> EXP["Expand RBAC_CONFIG into PIM_* variables"]
     EXP --> CHK{"PIM_JUSTIFICATION set<br/>and user found in Entra ID?"}
     CHK -- no --> F["Failed (nothing submitted)"]
-    CHK -- yes --> VAL["deploy-bicep: check role GUID, request type and<br/>duration against pim.bicep → What-If → create"]
+    CHK -- yes --> ID["Sign in as the PIM identity<br/>(pimClientId), read the live eligibility"]
+    ID -- already eligible --> SK["Skipped (nothing submitted)"]
+    ID --> VAL["deploy-bicep: check role GUID, request type and<br/>duration against pim.bicep → What-If → create"]
     VAL --> ELIG["Eligible assignment<br/>(subscription scope)"]
     ELIG --> INV["Inventory CSV row (PIM)"]
     ELIG --> USER(["User activates the role<br/>in the Azure portal when needed"])
@@ -48,7 +50,7 @@ flowchart TD
     classDef step fill:#dbeafe,stroke:#2563eb,color:#172554
     classDef bad fill:#ffe4e6,stroke:#e11d48,color:#881337
     class IN io
-    class PLAN,DEP,AM,RBAC,PIM,LOGIN,EXP,VAL,ELIG,INV step
+    class PLAN,DEP,AM,RBAC,PIM,LOGIN,EXP,ID,SK,VAL,ELIG,INV step
     class F bad
 ```
 
@@ -65,7 +67,8 @@ flowchart TD
 | 1 | **Microsoft Entra ID P2** (or Entra ID Governance) licence | Required for PIM in the tenant |
 | 2 | **Subscription visible in PIM** | Azure portal → Privileged Identity Management → Azure resources. If the subscription is missing, an administrator onboards it (Discover resources) |
 | 3 | **Role settings** for the role being granted | PIM → Azure resources → subscription → Settings → role. Set activation duration, MFA, justification, approval and approvers here. The workflow does **not** set them |
-| 4 | **Workflow identity permissions** (app behind `AZURE_CLIENT_ID`) | At subscription scope: a role that can create role eligibility requests (Owner or User Access Administrator). Contributor is **not** enough. Plus Microsoft Graph permission to read users (`User.Read.All`) so `az ad user show` works |
+| 4 | **PIM identity** (recommended) | A subscription Owner deploys [pimIdentity.bicep](../../modules/access/pim/pimIdentity.bicep) once and puts its client ID in `RBAC_CONFIG.pimClientId`. Commands: [module README](../../modules/access/pim/README.md#-pim-identity--who-submits-the-request). Without it, the app behind `AZURE_CLIENT_ID` needs User Access Administrator on the subscription in addition to Contributor (or Owner). Full list: [Access GitHub needs](../../modules/access/pim/README.md#access-github-needs) |
+| 4b | **Microsoft Graph** permission for the app behind `AZURE_CLIENT_ID` | `User.Read.All`, so `az ad user show` works |
 | 5 | **Federated credential** for the GitHub Environment | App registration → Certificates & secrets → Federated credentials → this repository, environment `dev` |
 | 6 | **The recipient exists as an Entra user** | Entra ID → Users. Only users are supported (not groups or service principals). If you need a new test user: Users → New user → Create new user, then use their UPN as `requestorEmail` |
 
@@ -83,6 +86,7 @@ PIM settings are keys in the grouped variable `RBAC_CONFIG` (GitHub → Settings
 | `pimRequestType` | `PIM_REQUEST_TYPE` | Yes | `AdminAssign` (new eligibility), `AdminExtend`, `AdminRenew`, `AdminUpdate`, `AdminRemove` |
 | `pimMaxDuration` | `PIM_MAX_DURATION` | Yes | ISO 8601 from the allowed list: `PT1H`–`PT24H`, `P1D`–`P365D`, `P1W`–`P4W`, `P1M`–`P12M`, `P1Y`, `P2Y` (for example `P90D`) |
 | `pimJustification` | `PIM_JUSTIFICATION` | Yes | Free text. The job fails if it is empty |
+| `pimClientId` | `PIM_CLIENT_ID` | No | Client ID of the PIM identity. Empty = the request is submitted with `AZURE_CLIENT_ID` |
 
 Example: the existing RBAC keys plus the PIM keys, on one line:
 
@@ -129,7 +133,7 @@ Then run **Actions → PIKE Modular Azure Infrastructure Deployment → Run work
 | Change an existing eligibility | `AdminUpdate` |
 | Remove the eligibility | `AdminRemove` |
 
-Each run submits a **new** request (its name includes the start time), so the module is not idempotent. Re-running `AdminAssign` for a user who is already eligible for the same role fails with `RoleAssignmentExists`. Switch to `AdminExtend` / `AdminRenew` in that case.
+Re-running `AdminAssign` for a user who is already eligible for the same role submits nothing: the job reads the live eligibility first and reports `Skipped`. Switch to `AdminExtend` / `AdminRenew` to change the end date.
 
 ---
 
@@ -142,8 +146,9 @@ Each run submits a **new** request (its name includes the start time), so the mo
 | `Could not resolve the requestor user in Microsoft Entra ID` | Email is not a user in this tenant, or the workflow identity cannot read users | Check the UPN; grant Graph `User.Read.All` to the app |
 | `GitHub Environment variable 'PIM_…' … is not defined` | A PIM key is missing in `RBAC_CONFIG` | Add the key |
 | Value not allowed (`requestType` / `duration`) | Value outside the list in `pim.bicep` | Use a value from section 4 |
-| `RoleAssignmentExists` | User already eligible for that role | Use `AdminExtend` / `AdminRenew` |
-| `AuthorizationFailed` | Workflow identity lacks rights at subscription scope | Give it Owner or User Access Administrator on the subscription |
+| `Skipped`: already eligible | User already eligible for that role | Nothing to do, or use `AdminExtend` / `AdminRenew` |
+| `AuthorizationFailed` | The identity that submits the request lacks rights at subscription scope | Deploy the PIM identity and set `pimClientId` (section 3) |
+| PIM identity sign-in fails (`AADSTS70021`) | The federated subject does not match | Compare it with the module output `federatedSubject`; set that parameter if the organization customizes the OIDC subject |
 | Subscription not found in PIM | Subscription not onboarded to PIM | Onboard it (section 3) |
 | PIM job skipped | The resource group entry failed, or `pim.request` is `no` | Fix the resource group error first |
 

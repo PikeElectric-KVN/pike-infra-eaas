@@ -183,6 +183,9 @@ jobs:
             if (isPlainObject(rtObj.azureFrontDoor)) errors.push(`"${FD}" is one yes/no flag: use "${FD}": "yes" | "no". The endpoint and the WAF policy are deployed with Front Door; their settings are FRONT_DOOR_* GitHub Environment variables (see modules/networking/azure-front-door/README.md).`);
             const fdPlanned = rtObj.azureFrontDoor !== undefined && !isPlainObject(rtObj.azureFrontDoor) && yesNo(rtObj.azureFrontDoor, FD) === 'yes';
 
+            // subscriptionRequest is handled by its own workflow: a new subscription is not part of this environment's plan.
+            if (String(cfg.subscriptionRequest?.request ?? 'no').trim().toLowerCase() === 'yes') core.notice('input.json subscriptionRequest is "yes": run the workflow "PIKE Azure Subscription Creation" to create the subscription. This workflow does not create it.');
+
             // accessRequests.<rbac|pim> = { "request": "yes|no", "requestorEmail": "user@domain" }
             const access = {}, emails = {};
             const ar = cfg.accessRequests;

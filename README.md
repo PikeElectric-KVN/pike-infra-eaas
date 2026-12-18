@@ -244,7 +244,8 @@ pike-infra-eaas-new/
 │       ├── deploy.yml                  # main workflow (manual dispatch; operation = drift when called by drift-detect.yml)
 │       ├── drift-detect.yml            # drift detection: deploy.yml in What-If-only mode, weekly (opt-in) or manual
 │       ├── validate-workflows.yml      # reusable: Bicep build/lint, actionlint, zizmor, input.json checks
-│       └── access.yml                  # reusable: RBAC / PIM requests
+│       ├── access.yml                  # reusable: RBAC / PIM requests
+│       └── subscription.yml            # creates a new Azure subscription (manual dispatch)
 ├── modules/
 │   ├── RG/resourcegroup.bicep
 │   ├── networking/                     # vnet, subnet, nsg, routetable, natGateway, applicationGateway(+Subnet)
@@ -269,9 +270,10 @@ pike-infra-eaas-new/
 │   ├── function-app/                   # functionApp.bicep (Flex Consumption) → functionAppInsightsAccess.bicep
 │   ├── monitor-alerts/monitorAlerts.bicep  # action group + metric / log search / activity log alerts
 │   ├── drift-detection/                # read-only drift identity: driftDetection.bicep → driftDetectionSubscriptionAccess.bicep
+│   ├── subscription/                   # new subscription: subscription.bicep → subscriptionConfig.bicep
 │   └── access/
 │       ├── rbac/                       # subscription / resource group / resource scope
-│       └── pim/pim.bicep
+│       └── pim/                        # pim.bicep, pimIdentity.bicep (run once by an Owner)
 ├── scripts/Invoke-PimRequest.ps1       # local PIM testing helper (not used by workflows)
 ├── docs/                               # deployment guide, naming standard, variables, PIM guides
 ├── input.json                          # deployment request (Jira-generated in the future)
@@ -319,7 +321,8 @@ pike-infra-eaas-new/
   "accessRequests": {
     "rbac": { "request": "no", "requestorEmail": "<requestor email>" },
     "pim":  { "request": "no", "requestorEmail": "<requestor email>" }
-  }
+  },
+  "subscriptionRequest": { "request": "no", "ownerEmail": "" }
 }
 ```
 
@@ -334,6 +337,7 @@ pike-infra-eaas-new/
 | `resourceTargets.VM_Backup` (optional) | `yes` or `no`; missing = `no`. Backup settings are `BACKUP_*` GitHub Environment variables, never `input.json` | With `yes` and at least one VM `yes`: one Recovery Services vault + policy before the VMs, and every VM in the run is protected. See [modules/compute/README.md](modules/compute/README.md) |
 | `resourceTargets.azureFrontDoor` (optional) | `yes` / `no`; missing = no Front Door. One flag: the profile, endpoint and WAF are deployed together. Front Door settings are `FRONT_DOOR_*` GitHub Environment variables | Azure Front Door profile, endpoint and WAF. See [modules/networking/azure-front-door/README.md](modules/networking/azure-front-door/README.md) |
 | `accessRequests.rbac` / `.pim` | `request` = `yes`/`no`; valid `requestorEmail` when `yes` | Triggers [access.yml](.github/workflows/access.yml) |
+| `subscriptionRequest` | `request` = `yes`/`no`; valid `ownerEmail` when `yes` | Read by [subscription.yml](.github/workflows/subscription.yml) only, a separate manual run |
 
 Any error fails the `plan` job with a clear list of what is wrong. Nothing is deployed from an invalid file.
 
@@ -608,6 +612,8 @@ None of these modules has been deployed to Azure as part of this work, so none i
 | [container-platform/container-apps/containerApp.bicep](modules/container-platform/container-apps/containerApp.bicep) | Container App | **One module** for backend, frontend, runtime and PostgreSQL; app definition from `CONTAINER_APP_<ROLE>_CONFIG` |
 | [access/rbac/](modules/access/rbac/) | RBAC role assignment | Subscription, resource group or resource scope |
 | [access/pim/pim.bicep](modules/access/pim/pim.bicep) | PIM eligible assignment | |
+| [access/pim/pimIdentity.bicep](modules/access/pim/pimIdentity.bicep) | Identity, custom role and role assignment for the `pim` job | Run once by a subscription Owner, not by the workflow |
+| [subscription/](modules/subscription/) | New Azure subscription, management group, tags, RBAC | Run by [subscription.yml](.github/workflows/subscription.yml); `SUBSCRIPTION` group, secret `AZURE_BILLING_SCOPE` |
 
 All modules receive their parameters from the workflow and never read `input.json` directly. They return `deployedResourceName` and `deployedResourceId`, which feed the inventory CSV. See [docs/resource-naming-standard.md](docs/resource-naming-standard.md) for all 37 resource types in the PIKE standard and which ones have a module.
 
@@ -639,7 +645,34 @@ flowchart LR
 
 All non-secret variables, with their current values, are listed in [docs/github-environment-variables.md](docs/github-environment-variables.md).
 
-**OIDC prerequisites:** a federated identity credential on the Entra application whose subject matches this repository and environment, plus enough Azure RBAC permissions to create the requested resources.
+### Access GitHub needs
+
+GitHub signs in to Azure as the app registration behind `AZURE_CLIENT_ID`. That identity needs the access below **before** a run. Nothing in the workflow grants it.
+
+| To do this | Access needed | Where | Who can give it |
+|---|---|---|---|
+| Sign in | Federated credential for this repository and GitHub Environment | App registration | Owner of the app registration |
+| Deploy resources | **Contributor** | Subscription (every run deploys the resource group at subscription scope) | Subscription Owner |
+| Give other people or identities a role | **Role Based Access Control Administrator**, *in addition to* Contributor. Limit it to the roles you really assign | Subscription, or the resource group | Subscription Owner |
+| Find a user by email (RBAC, PIM, subscription owner) | Microsoft Graph **application** permission `User.Read.All`, with admin consent | App registration | Privileged Role Administrator |
+| Submit PIM requests | Nothing extra with the [PIM identity](modules/access/pim/README.md#access-github-needs); without it, **User Access Administrator** *in addition to* Contributor | Subscription | Subscription Owner |
+| Create a subscription | Billing role and management group rights: see the [subscription module](modules/subscription/README.md#access-github-needs) | Invoice section, management group | Billing and management group owners |
+
+Contributor alone can create resources but **cannot give access to anyone**. The two administrator roles can give access but cannot run a deployment, so each one is needed *together with* Contributor. **Owner** covers both, but it is more than the workflow needs.
+
+**Modules that assign roles.** With Contributor only, these fail with `AuthorizationFailed` on `Microsoft.Authorization/roleAssignments/write`:
+
+| Module | When |
+|---|---|
+| [RBAC requests](modules/access/rbac/README.md#access-github-needs) | Always |
+| [Function App](modules/function-app/README.md), [Drift detection](modules/drift-detection/README.md) | Always. Drift detection also creates a custom role, unless an existing one is set: that needs User Access Administrator or Owner |
+| [Container Apps](modules/container-platform/container-apps/README.md) | The app uses the deployed registry or Key Vault |
+| [AKS](modules/aks/README.md) | A node subnet or a container registry is set |
+| [Application Insights](modules/app-insights/README.md) | It is connected to App Service with local authentication off |
+| [Data Factory](modules/data-factory/README.md) | A Data Lake account is set |
+| [Container registry](modules/container-platform/container-registry/README.md), [Service Bus](modules/service-bus/README.md), [Event Grid](modules/event-grid/README.md), [Data Lake](modules/data-lake/README.md), [Communication Services](modules/communication-services/README.md), [Power BI Embedded](modules/power-bi/README.md), [Fabric](modules/fabric/README.md) | Grants or role assignments are set in the module's variable |
+
+**On the GitHub side**, the workflows already request `id-token: write` (OIDC sign-in) and `contents: read`. A repository admin sets the secrets, variables, required reviewers and allowed branches of each GitHub Environment. Anyone who can run a workflow in an environment can use its Azure access.
 
 > 🔒 Never put passwords, client secrets or keys in `input.json`, Bicep files or variables. Secret values are masked in logs, and subscription IDs are redacted from resource IDs in the CSV.
 
@@ -652,7 +685,7 @@ All non-secret variables, with their current values, are listed in [docs/github-
 | Job | Module | Notes |
 |---|---|---|
 | `rbac` | `RBAC_subscription.bicep`, `RBAC_resource_group.bicep` or `RBAC_resource.bicep` (picked by `RBAC_SCOPE`) | A normal, active role assignment |
-| `pim` | [pim.bicep](modules/access/pim/pim.bicep) | An **eligible** assignment that is activated just-in-time. PIM is not the same as a managed identity, and it does not replace RBAC. |
+| `pim` | [pim.bicep](modules/access/pim/pim.bicep) | An **eligible** assignment that is activated just-in-time. PIM is not the same as a managed identity, and it does not replace RBAC. The request is submitted by the restricted identity from [pimIdentity.bicep](modules/access/pim/pimIdentity.bicep) when `RBAC_CONFIG.pimClientId` is set |
 
 The results appear as rows in the inventory CSV. See [docs/PIM/PIM_GUIDE.md](docs/PIM/PIM_GUIDE.md) and [modules/access/rbac/README.md](modules/access/rbac/README.md) for details.
 
@@ -783,6 +816,7 @@ Download artifacts from **Actions → select the run → Artifacts**.
 | Azure Front Door | [modules/networking/azure-front-door/README.md](modules/networking/azure-front-door/README.md) |
 | RBAC | [modules/access/rbac/README.md](modules/access/rbac/README.md) |
 | PIM | [modules/access/pim/README.md](modules/access/pim/README.md) |
+| Azure subscription — **permissions and set-up** | [modules/subscription/README.md](modules/subscription/README.md) |
 
 ---
 
