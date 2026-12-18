@@ -158,7 +158,9 @@ flowchart TD
     LOGIN --> CHK{"PIM_JUSTIFICATION set?"}
     CHK -- "no" --> F1["Failed"]
     CHK -- "yes" --> RES["az ad user show → Entra object ID"]
-    RES --> ID["Sign in as the PIM identity<br/>(when RBAC_CONFIG.pimClientId is set)"]
+    RES --> POL{"Per-role rules met?<br/>(RBAC_CONFIG.pimRolePolicies)"}
+    POL -- "no" --> F1
+    POL -- "yes" --> ID["Sign in as the PIM identity<br/>(when RBAC_CONFIG.pimClientId is set)"]
     ID --> LIVE{"AdminAssign and<br/>already eligible?"}
     LIVE -- "yes" --> SKIP["Skipped, nothing submitted"]
     LIVE -- "no" --> DEPLOY["deploy-bicep: check requestType / duration<br/>against pim.bicep allowed values → What-If → create"]
@@ -212,6 +214,28 @@ PIM does **not** depend on any resource from the deployment plan.
 | `requestPolicyValidated` | Set to `true` by the workflow | Guardrail: `@allowed([true])`, so a direct deployment without it is rejected |
 | `startDateTime` | Default `utcNow()` | Start of the eligibility |
 
+## Per-role rules
+
+`RBAC_CONFIG.pimRolePolicies` limits what can be requested. The `pim` job checks it before it signs in as the PIM identity, so a refused request never reaches Azure PIM. It is a JSON object with one entry per allowed role; the key is the role definition GUID:
+
+```json
+"pimRolePolicies": {
+  "acdd72a7-3385-48ef-bd42-f606fba81ae7": { "name": "Reader", "maxDuration": "P90D", "ticketPattern": "[A-Z][A-Z0-9]+-[0-9]+" }
+}
+```
+
+| Key | Required | Rule |
+|---|---|---|
+| *(role GUID)* | Yes | A role without an entry cannot be requested |
+| `name` | No | Shown in the messages |
+| `maxDuration` | Yes | `PIM_MAX_DURATION` must not be longer. Same format: `PT8H`, `P90D`, `P2W`, `P3M`, `P1Y`. A month counts as 1/12 year, so `P3M` is longer than `P90D` |
+| `ticketPattern` | No | Regular expression that `PIM_JUSTIFICATION` must contain, for example a Jira number. The job does not check that the ticket exists |
+
+- **Not set:** the rules are not checked; the job shows a warning and continues as before.
+- **Invalid entry** (unknown key, wrong duration, invalid pattern): the job fails.
+- **`AdminRemove`** is not checked, so access can always be taken away.
+- MFA, approval and activation duration are not part of these rules. Set them in the PIM settings of the role in Azure.
+
 ## GitHub Environment variables
 
 Set these in **GitHub → Settings → Environments → `<env>` → Environment variables**. Read only when `input.json` → `accessRequests.pim.request` = `yes`; the person receiving the role is `accessRequests.pim.requestorEmail`.
@@ -223,6 +247,7 @@ Set these in **GitHub → Settings → Environments → `<env>` → Environment 
 | `PIM_MAX_DURATION` | Yes | owner to provide | ISO 8601 duration from the module's allowed list, e.g. `P90D` |
 | `PIM_JUSTIFICATION` | Yes | owner to provide | The job fails if it is empty |
 | `PIM_CLIENT_ID` | No | `""` | `RBAC_CONFIG.pimClientId`: client ID of the PIM identity. Empty = `AZURE_CLIENT_ID` |
+| `PIM_ROLE_POLICIES` | No, but recommended | one rule for Reader (proposed) | `RBAC_CONFIG.pimRolePolicies`: see [Per-role rules](#per-role-rules) |
 
 Secrets: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` (OIDC login, shared with every job).
 
@@ -249,7 +274,7 @@ Secrets: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` (OIDC log
 
 - **Re-runs:** the request name includes `startDateTime` (`utcNow()`), so `pim.bicep` itself always submits a **new** request. The workflow reads the live eligibility first: with `AdminAssign`, a user who is already eligible is reported as `Skipped`. Use `AdminExtend` or `AdminRenew` to change the end date. A direct deployment of `pim.bicep` has no such check and fails with `RoleAssignmentExists`.
 - **Role settings** (activation duration, MFA, approval, ticket info) are **not** configured by this module. They come from the PIM settings of the role in the subscription.
-- `pim.bicep` only deploys with `requestPolicyValidated=true`. `access.yml` sets it after checking the justification and the allowed values. It does not check per-role rules, such as a shorter maximum duration or a required ticket.
+- `pim.bicep` only deploys with `requestPolicyValidated=true`. `access.yml` sets it after checking the justification and the [per-role rules](#per-role-rules).
 
 ## Manual test
 

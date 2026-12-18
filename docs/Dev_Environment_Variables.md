@@ -11,7 +11,7 @@ The 47 GitHub variables to create:
 
 | S.No | GitHub Variable | Value |
 |---|---|---|
-| 1 | `RBAC_CONFIG` | `{"pimReaderRoleDefinitionId":"acdd72a7-3385-48ef-bd42-f606fba81ae7","readerRoleDefinitionId":"acdd72a7-3385-48ef-bd42-f606fba81ae7","scope":"resourceGroup","pimRequestType":"AdminAssign","pimMaxDuration":"P90D","pimJustification":"<business reason / ticket number>","pimClientId":""}` |
+| 1 | `RBAC_CONFIG` | `{"pimReaderRoleDefinitionId":"acdd72a7-3385-48ef-bd42-f606fba81ae7","readerRoleDefinitionId":"acdd72a7-3385-48ef-bd42-f606fba81ae7","scope":"resourceGroup","pimRequestType":"AdminAssign","pimMaxDuration":"P90D","pimJustification":"<business reason / ticket number>","pimClientId":"","pimRolePolicies":{"acdd72a7-3385-48ef-bd42-f606fba81ae7":{"name":"Reader","maxDuration":"P90D","ticketPattern":"[A-Z][A-Z0-9]+-[0-9]+"}}}` |
 | 2 | `AZURE_CONTEXT` | `{"tags":{"owner":"<owner>","cost-center":"<cost-center>","data-class":"<data-class>","ManagedBy":"Bicep"}}` |
 | 3 | `VIRTUAL_NETWORK` | `{"addressPrefixes":["10.40.0.0/16"],"dnsServers":[]}` |
 | 4 | `SUBNET` | `{"addressPrefix":"10.40.1.0/24","privateEndpointNetworkPolicies":"Enabled","privateLinkServiceNetworkPolicies":"Enabled","serviceEndpoints":[]}` |
@@ -62,6 +62,7 @@ The 47 GitHub variables to create:
 Row 1 (`RBAC_CONFIG`), PIM keys:
 - They are read only when `accessRequests.pim.request` = `yes`. `AdminAssign` and `P90D` are *proposed*; the access owner decides them. Replace the `pimJustification` placeholder with a real reason.
 - `pimClientId` is filled in after a subscription Owner has deployed the PIM identity once: it is the `clientId` output of `id-pim-pike-dev` (see [modules/access/pim/README.md](../modules/access/pim/README.md)). Empty = requests are submitted with `AZURE_CLIENT_ID`, which then needs User Access Administrator in addition to Contributor.
+- `pimRolePolicies` holds the per-role rules: only the listed roles can be requested, up to `maxDuration`, and with a ticket number in `pimJustification` that matches `ticketPattern`. The Reader rule (90 days, Jira-style number such as `ABC-123`) is *proposed*; the access owner decides it. Without this key the rules are **not** checked and the run shows a warning. Rules: [modules/access/pim/README.md](../modules/access/pim/README.md#per-role-rules).
 
 Rows 45-46:
 - `DRIFT_DETECT_ENABLED` = `true` turns on the weekly drift check (Mondays 04:00 UTC). A manual run of *PIKE Drift Detection* always works, whatever this value is.
@@ -107,7 +108,7 @@ The PIM identity needs **no** secret: it signs in with OIDC. Its client ID (`RBA
 
 ---
 
-**Total:** 312 variables (96 existing, 216 added). GitHub allows 100 variables per environment.
+**Total:** 313 variables (96 existing, 217 added). GitHub allows 100 variables per environment.
 
 The private DNS zone and private endpoint modules have no variables of their own. Their switches are in the Container Registry, Container Apps Environment, Service Bus, PostgreSQL, Data Factory, Event Grid, Redis and Data Lake groups.
 
@@ -127,6 +128,7 @@ Grouped format: the workflow reads these as one JSON variable per module group (
 | 304 | `PIM_MAX_DURATION` | `P90D` *(proposed)*: ISO 8601 duration from the list in `modules/access/pim/pim.bicep` |
 | 305 | `PIM_JUSTIFICATION` | `<business reason / ticket number>` *(fill in)*: required when `accessRequests.pim.request` = `yes` |
 | 306 | `PIM_CLIENT_ID` | `""` *(optional, fill in after the PIM identity is deployed)*: the `clientId` output of `id-pim-pike-dev`; empty = PIM requests are submitted with `AZURE_CLIENT_ID` |
+| 313 | `PIM_ROLE_POLICIES` | `{"acdd72a7-3385-48ef-bd42-f606fba81ae7":{"name":"Reader","maxDuration":"P90D","ticketPattern":"[A-Z][A-Z0-9]+-[0-9]+"}}` *(proposed)*: per-role rules; not set = not checked |
 
 ### Virtual Network
 
@@ -627,7 +629,7 @@ Read only by *PIKE Azure Subscription Creation*.
 
 | # | Proposed Variable | Resource | Settings Included (Flat Names After Expansion) | Count |
 |---|---|---|---|---|
-| 1 | `RBAC_CONFIG` | Role assignments | `PIM_READER_ROLE_DEFINITION_ID`, `RBAC_READER_ROLE_DEFINITION_ID`, `RBAC_SCOPE`, `PIM_REQUEST_TYPE`, `PIM_MAX_DURATION`, `PIM_JUSTIFICATION`, `PIM_CLIENT_ID` | 7 |
+| 1 | `RBAC_CONFIG` | Role assignments | `PIM_READER_ROLE_DEFINITION_ID`, `RBAC_READER_ROLE_DEFINITION_ID`, `RBAC_SCOPE`, `PIM_REQUEST_TYPE`, `PIM_MAX_DURATION`, `PIM_JUSTIFICATION`, `PIM_CLIENT_ID`, `PIM_ROLE_POLICIES` | 8 |
 | 2 | `AZURE_CONTEXT` | Subscription and tenant | `RESOURCE_TAGS` | 1 |
 | 3 | `VIRTUAL_NETWORK` | Virtual network | `VNET_ADDRESS_PREFIXES`, `VNET_DNS_SERVERS` | 2 |
 | 4 | `SUBNET` | Default subnet | `SUBNET_ADDRESS_PREFIX`, `SUBNET_PRIVATE_ENDPOINT_NETWORK_POLICIES`, `SUBNET_PRIVATE_LINK_SERVICE_NETWORK_POLICIES`, `SUBNET_SERVICE_ENDPOINTS` | 4 |
@@ -673,7 +675,7 @@ Read only by *PIKE Azure Subscription Creation*.
 | 44 | `DRIFT_DETECTION` | Drift detection identity and drift checks | `DRIFT_DETECTION_CLIENT_ID`, `DRIFT_DETECTION_READER_SCOPE`, `DRIFT_DETECTION_WHAT_IF_ROLE_DEFINITION_ID`, `DRIFT_DETECTION_FEDERATED_SUBJECT`, `DRIFT_DETECTION_IGNORED_CHANGES` | 5 |
 | 47 | `SUBSCRIPTION` | New Azure subscription | `SUBSCRIPTION_MANAGEMENT_GROUP_ID`, `SUBSCRIPTION_WORKLOAD_TYPE`, `SUBSCRIPTION_OWNER_ROLE_DEFINITION_ID`, `SUBSCRIPTION_DISPLAY_NAME`, `SUBSCRIPTION_ROLE_ASSIGNMENTS`, `SUBSCRIPTION_CLIENT_ID` | 6 |
 
-**Total:** 41 grouped variables + 4 per-app Container App variables = 45 variables, 310 settings. `LOG_ANALYTICS_WORKSPACE_ID` is in `LOG_ANALYTICS` as `workspaceId`. Secrets are not counted.
+**Total:** 41 grouped variables + 4 per-app Container App variables = 45 variables, 311 settings. `LOG_ANALYTICS_WORKSPACE_ID` is in `LOG_ANALYTICS` as `workspaceId`. Secrets are not counted.
 
 ---
 

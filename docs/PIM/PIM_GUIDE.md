@@ -39,7 +39,9 @@ flowchart TD
     LOGIN --> EXP["Expand RBAC_CONFIG into PIM_* variables"]
     EXP --> CHK{"PIM_JUSTIFICATION set<br/>and user found in Entra ID?"}
     CHK -- no --> F["Failed (nothing submitted)"]
-    CHK -- yes --> ID["Sign in as the PIM identity<br/>(pimClientId), read the live eligibility"]
+    CHK -- yes --> POL{"Role listed, duration within the<br/>maximum, ticket number present?<br/>(pimRolePolicies)"}
+    POL -- no --> F
+    POL -- yes --> ID["Sign in as the PIM identity<br/>(pimClientId), read the live eligibility"]
     ID -- already eligible --> SK["Skipped (nothing submitted)"]
     ID --> VAL["deploy-bicep: check role GUID, request type and<br/>duration against pim.bicep → What-If → create"]
     VAL --> ELIG["Eligible assignment<br/>(subscription scope)"]
@@ -87,11 +89,12 @@ PIM settings are keys in the grouped variable `RBAC_CONFIG` (GitHub → Settings
 | `pimMaxDuration` | `PIM_MAX_DURATION` | Yes | ISO 8601 from the allowed list: `PT1H`–`PT24H`, `P1D`–`P365D`, `P1W`–`P4W`, `P1M`–`P12M`, `P1Y`, `P2Y` (for example `P90D`) |
 | `pimJustification` | `PIM_JUSTIFICATION` | Yes | Free text. The job fails if it is empty |
 | `pimClientId` | `PIM_CLIENT_ID` | No | Client ID of the PIM identity. Empty = the request is submitted with `AZURE_CLIENT_ID` |
+| `pimRolePolicies` | `PIM_ROLE_POLICIES` | No, but recommended | Per-role rules: which roles can be requested, the maximum duration and the ticket number. Not set = not checked. See [Per-role rules](../../modules/access/pim/README.md#per-role-rules) |
 
 Example: the existing RBAC keys plus the PIM keys, on one line:
 
 ```json
-{"pimReaderRoleDefinitionId":"acdd72a7-3385-48ef-bd42-f606fba81ae7","readerRoleDefinitionId":"acdd72a7-3385-48ef-bd42-f606fba81ae7","scope":"resourceGroup","pimRequestType":"AdminAssign","pimMaxDuration":"P90D","pimJustification":"<business reason / ticket number>"}
+{"pimReaderRoleDefinitionId":"acdd72a7-3385-48ef-bd42-f606fba81ae7","readerRoleDefinitionId":"acdd72a7-3385-48ef-bd42-f606fba81ae7","scope":"resourceGroup","pimRequestType":"AdminAssign","pimMaxDuration":"P90D","pimJustification":"<business reason / ticket number>","pimRolePolicies":{"acdd72a7-3385-48ef-bd42-f606fba81ae7":{"name":"Reader","maxDuration":"P90D","ticketPattern":"[A-Z][A-Z0-9]+-[0-9]+"}}}
 ```
 
 The values of `pimRequestType`, `pimMaxDuration` and `pimJustification` are for the access owner to decide. A value outside the allowed list fails the job before anything is submitted.
@@ -142,6 +145,9 @@ Re-running `AdminAssign` for a user who is already eligible for the same role su
 | Error | Cause | Fix |
 |---|---|---|
 | `PIM_JUSTIFICATION must be set` | `RBAC_CONFIG.pimJustification` missing or empty | Add it |
+| `PIM policy: role … is not listed` | The role has no entry in `RBAC_CONFIG.pimRolePolicies` | Request a listed role, or have the access owner add the role |
+| `PIM policy: … is longer than the maximum` | `pimMaxDuration` exceeds the role's `maxDuration` | Use a shorter duration |
+| `PIM policy: … needs a ticket number` | `pimJustification` has no text matching the role's `ticketPattern` | Add the ticket number |
 | `input.json accessRequests.pim.requestorEmail is empty` | No email with `request` = `yes` | Fill in the email |
 | `Could not resolve the requestor user in Microsoft Entra ID` | Email is not a user in this tenant, or the workflow identity cannot read users | Check the UPN; grant Graph `User.Read.All` to the app |
 | `GitHub Environment variable 'PIM_…' … is not defined` | A PIM key is missing in `RBAC_CONFIG` | Add the key |
@@ -159,8 +165,7 @@ Re-running `AdminAssign` for a user who is already eligible for the same role su
 - **Role settings** (activation duration, MFA, approval, notifications) are **not** written by the workflow. Set them in Azure PIM.
 - **Scope:** subscription only. Resource group and resource scope are not implemented.
 - **Entra directory roles and PIM for Groups** are not covered. They need Microsoft Graph, not this Bicep module.
-- **Approval / ticketing (Jira) integration** is not implemented.
-- **Per-role rules** (for example a shorter maximum duration or a required ticket) are not checked by the workflow.
+- **Approval / ticketing (Jira) integration** is not implemented. The per-role rules check that a ticket number is present, not that the ticket exists.
 
 ---
 
@@ -183,4 +188,4 @@ Get the object ID with `az ad user show --id <upn> --query id -o tsv`. Never com
 
 - Test with a dedicated test user in a non-production subscription first.
 - Grant the least powerful role that does the job. Reader is the proposed default.
-- Keep `RBAC_CONFIG` changes reviewed: it decides which role every PIM request grants.
+- Keep `RBAC_CONFIG` changes reviewed: it decides which role every PIM request grants, and it holds the per-role rules. Anyone who can edit it can change both.

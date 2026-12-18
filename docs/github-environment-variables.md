@@ -640,10 +640,11 @@ The requestor is always a Microsoft Entra **user**. The person receiving the eli
 | `PIM_MAX_DURATION` | Owner to provide | ISO 8601 duration, for example `P90D` (the allowed list is in `pim.bicep`) |
 | `PIM_JUSTIFICATION` | Owner to provide | Required |
 | `PIM_CLIENT_ID` | `""` | Client ID of `id-pim-pike-dev` ([pimIdentity.bicep](../modules/access/pim/README.md)). Empty: the request is submitted with `AZURE_CLIENT_ID` |
+| `PIM_ROLE_POLICIES` | `{"acdd72a7-3385-48ef-bd42-f606fba81ae7":{"name":"Reader","maxDuration":"P90D","ticketPattern":"[A-Z][A-Z0-9]+-[0-9]+"}}` *(proposed)* | [Per-role rules](../modules/access/pim/README.md#per-role-rules): allowed roles, maximum duration, ticket number. Not set: the rules are not checked |
 
 PIM requests are submitted at subscription scope with `modules/access/pim/pim.bicep`.
 
-In GitHub these are keys of the `RBAC_CONFIG` group: `pimReaderRoleDefinitionId`, `pimRequestType`, `pimMaxDuration`, `pimJustification`, `pimClientId`.
+In GitHub these are keys of the `RBAC_CONFIG` group: `pimReaderRoleDefinitionId`, `pimRequestType`, `pimMaxDuration`, `pimJustification`, `pimClientId`, `pimRolePolicies`.
 
 ### Azure subscription — `subscriptionRequest` and `subscription.yml`
 

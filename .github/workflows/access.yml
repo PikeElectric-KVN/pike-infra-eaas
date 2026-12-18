@@ -150,7 +150,7 @@ jobs:
       status: ${{ steps.deploy.outputs.status || steps.live.outputs.status || 'Failed' }}
       resource-name: ${{ steps.deploy.outputs.resource-name }}
       resource-id: ${{ steps.deploy.outputs.resource-id }}
-      error: ${{ steps.deploy.outputs.error || steps.live.outputs.error || steps.principal.outputs.error }}
+      error: ${{ steps.deploy.outputs.error || steps.live.outputs.error || steps.policy.outputs.error || steps.principal.outputs.error }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -199,6 +199,58 @@ jobs:
             if (r.exitCode !== 0 || !guid.test(resolved)) return fail(`Could not resolve the requestor user in Microsoft Entra ID.`);
             core.info('Requestor resolved to a Microsoft Entra object ID (ID not printed).');
             core.setOutput('id', resolved.toLowerCase());
+
+      # Per-role rules from RBAC_CONFIG.pimRolePolicies: a role that is not listed, a longer duration or a missing ticket
+      # number stops the job here. AdminRemove is not checked, so access can always be taken away.
+      - name: Check the per-role rules
+        id: policy
+        uses: actions/github-script@v7
+        env:
+          ROLE_POLICIES: ${{ fromJSON(steps.flat.outputs.json).PIM_ROLE_POLICIES }}
+          ROLE_GUID: ${{ fromJSON(steps.flat.outputs.json).PIM_READER_ROLE_DEFINITION_ID }}
+          REQUEST_TYPE: ${{ fromJSON(steps.flat.outputs.json).PIM_REQUEST_TYPE }}
+          DURATION: ${{ fromJSON(steps.flat.outputs.json).PIM_MAX_DURATION }}
+          JUSTIFICATION: ${{ fromJSON(steps.flat.outputs.json).PIM_JUSTIFICATION }}
+        with:
+          script: |
+            const fail = (m) => { core.setOutput('error', m); core.setFailed(m); };
+            const env = (name) => (process.env[name] || '').trim();
+            const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+            if (!env('ROLE_POLICIES')) { core.warning('RBAC_CONFIG.pimRolePolicies is not set: the per-role PIM rules are not checked. See modules/access/pim/README.md (Per-role rules).'); return; }
+            if (env('REQUEST_TYPE') === 'AdminRemove') { core.info('AdminRemove: the per-role rules do not apply.'); return; }
+
+            let policies;
+            try { policies = JSON.parse(env('ROLE_POLICIES')); } catch { policies = null; }
+            if (!isObject(policies)) return fail('RBAC_CONFIG.pimRolePolicies must be a JSON object with role definition GUIDs as keys.');
+            const role = env('ROLE_GUID').toLowerCase();
+            const key = Object.keys(policies).find(k => k.trim().toLowerCase() === role);
+            if (!key) return fail(`PIM policy: role '${role}' is not listed in RBAC_CONFIG.pimRolePolicies, so it cannot be requested.`);
+            const rule = policies[key];
+            const where = `RBAC_CONFIG.pimRolePolicies['${key}']`;
+            if (!isObject(rule)) return fail(`${where} must be a JSON object.`);
+            // A misspelled key would silently switch a rule off.
+            const unknown = Object.keys(rule).filter(k => !['name', 'maxDuration', 'ticketPattern'].includes(k));
+            if (unknown.length) return fail(`${where} has unknown keys: ${unknown.join(', ')}. Allowed: name, maxDuration, ticketPattern.`);
+            const label = rule.name || role;
+
+            // Month = 1/12 year (730 hours), so P3M is longer than P90D and P12M equals P1Y and P365D.
+            const hours = (text) => {
+              const m = /^P(?:T(\d+)H|(\d+)([DWMY]))$/.exec(String(text || '').trim());
+              if (!m) return NaN;
+              return m[1] ? Number(m[1]) : Number(m[2]) * { D: 24, W: 168, M: 730, Y: 8760 }[m[3]];
+            };
+            const max = hours(rule.maxDuration), requested = hours(env('DURATION'));
+            if (!(max > 0)) return fail(`${where}.maxDuration must be a duration such as PT8H, P90D, P2W, P3M or P1Y.`);
+            if (!(requested > 0)) return fail('RBAC_CONFIG.pimMaxDuration must be a duration such as PT8H, P90D, P2W, P3M or P1Y.');
+            if (requested > max) return fail(`PIM policy: ${env('DURATION')} is longer than the maximum ${rule.maxDuration} for role '${label}'.`);
+
+            if (rule.ticketPattern !== undefined) {
+              let pattern;
+              try { pattern = typeof rule.ticketPattern === 'string' && rule.ticketPattern ? new RegExp(rule.ticketPattern) : null; } catch { pattern = null; }
+              if (!pattern) return fail(`${where}.ticketPattern must be a valid regular expression.`);
+              if (!pattern.test(env('JUSTIFICATION'))) return fail(`PIM policy: role '${label}' needs a ticket number in RBAC_CONFIG.pimJustification (pattern ${rule.ticketPattern}).`);
+            }
+            core.info(`Per-role rules passed for '${label}': ${env('DURATION')} is within ${rule.maxDuration}${rule.ticketPattern ? ', ticket number present' : ''}.`);
 
       # From here on the job runs as the PIM identity (modules/access/pim/pimIdentity.bicep), which holds only the
       # PIKE PIM Operator role. The requestor was resolved above with AZURE_CLIENT_ID, so the PIM identity needs no

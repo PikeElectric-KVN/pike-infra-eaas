@@ -60,6 +60,7 @@ const OVERRIDES = {
   'RBAC_CONFIG.pimMaxDuration': 'PIM_MAX_DURATION',
   'RBAC_CONFIG.pimJustification': 'PIM_JUSTIFICATION',
   'RBAC_CONFIG.pimClientId': 'PIM_CLIENT_ID',
+  'RBAC_CONFIG.pimRolePolicies': 'PIM_ROLE_POLICIES',
 };
 
 const snake = key => key.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toUpperCase();

@@ -22,7 +22,7 @@ var requestName = guid(subscription().id, principalId, roleDefinitionId, startDa
 
 // Required deployment-side guardrail: the deployment is rejected unless the
 // caller passes true. access.yml passes true after checking the justification
-// and the allowed values. It does not check per-role policy rules.
+// and the per-role rules in RBAC_CONFIG.pimRolePolicies (when that key is set).
 @allowed([true])
 param requestPolicyValidated bool
 
