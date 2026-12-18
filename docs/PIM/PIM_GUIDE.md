@@ -161,8 +161,6 @@ Re-running `AdminAssign` for a user who is already eligible for the same role su
 - **Entra directory roles and PIM for Groups** are not covered. They need Microsoft Graph, not this Bicep module.
 - **Approval / ticketing (Jira) integration** is not implemented.
 - `modules/access/pim/pim-policy-settings.bicepparam` is policy **intent** only and is not used by the workflow.
-- `modules/access/pim/pim.json` is an outdated compiled template and is not used.
-- `scripts/Invoke-PimRequest.ps1` is the old local runner and is **not** used by the workflow.
 
 ---
 

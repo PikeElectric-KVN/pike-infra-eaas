@@ -1,6 +1,6 @@
 using './pim.bicep'
 
-// Policy intent used by the PowerShell pre-deployment validator.
+// Policy intent only: no workflow reads this file.
 // These values do not themselves update Azure PIM policy settings.
 param azureResourcePimPolicy = {
   owner: {

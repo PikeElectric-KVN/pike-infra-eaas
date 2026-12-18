@@ -244,7 +244,6 @@ Secrets: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` (OIDC log
 | [pimIdentity.bicep](pimIdentity.bicep) | ✅ Run once by a subscription Owner: the PIM identity |
 | [pimIdentitySubscriptionAccess.bicep](pimIdentitySubscriptionAccess.bicep) | ✅ Called by `pimIdentity.bicep`: role and role assignment |
 | [pim-policy-settings.bicepparam](pim-policy-settings.bicepparam) | 📝 Policy *intent* (Owner / User Access Administrator, Entra roles, PIM for Groups). **Not used by the workflow** and not written to Azure. |
-| [pim.json](pim.json) | ⚠️ An older compiled ARM template. Its parameters (e.g. `roleDefinitionId`) no longer match `pim.bicep` (`roleDefinitionGuid`). The workflow deploys the `.bicep` file, not this one. |
 
 ---
 
@@ -252,7 +251,7 @@ Secrets: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` (OIDC log
 
 - **Re-runs:** the request name includes `startDateTime` (`utcNow()`), so `pim.bicep` itself always submits a **new** request. The workflow reads the live eligibility first: with `AdminAssign`, a user who is already eligible is reported as `Skipped`. Use `AdminExtend` or `AdminRenew` to change the end date. A direct deployment of `pim.bicep` has no such check and fails with `RoleAssignmentExists`.
 - **Role settings** (activation duration, MFA, approval, ticket info) are **not** configured by this module. They come from the PIM settings of the role in the subscription.
-- The comments in `pim.bicep` mention a "PowerShell runner" that validates the policy. In the current workflow, `access.yml` sets `requestPolicyValidated=true` itself, after checking the justification and the allowed values. No PowerShell is run.
+- `pim.bicep` only deploys with `requestPolicyValidated=true`. `access.yml` sets it after checking the justification and the allowed values. It does not check the request against `pim-policy-settings.bicepparam`.
 
 ## Manual test
 

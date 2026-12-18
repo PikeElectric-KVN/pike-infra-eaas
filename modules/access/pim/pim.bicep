@@ -1,9 +1,8 @@
 targetScope = 'subscription'
 
 // This template submits an Azure Resource PIM eligibility schedule request.
-// The PowerShell runner validates input.json against the compiled policy
-// parameter file before deployment. This parameter is a deployment guardrail,
-// not a replacement for running that validator.
+// .github/workflows/access.yml validates the request in input.json before it
+// deploys this template.
 
 @description('Microsoft Entra Object ID of eligible principal.')
 param principalId string
@@ -21,9 +20,9 @@ var roleDefinitionId = subscriptionResourceId('Microsoft.Authorization/roleDefin
 // Request names must be GUIDs; derived from principal, role and start time.
 var requestName = guid(subscription().id, principalId, roleDefinitionId, startDateTime)
 
-// Required deployment-side guardrail: direct deployment without the runner's
-// successful policy validation is rejected. The runner supplies true only
-// after matching role ID, enabled policy, duration, justification and ticket.
+// Required deployment-side guardrail: the deployment is rejected unless the
+// caller passes true. access.yml passes true after checking the justification
+// and the allowed values. It does not check pim-policy-settings.bicepparam.
 @allowed([true])
 param requestPolicyValidated bool
 
