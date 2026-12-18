@@ -22,17 +22,9 @@ var requestName = guid(subscription().id, principalId, roleDefinitionId, startDa
 
 // Required deployment-side guardrail: the deployment is rejected unless the
 // caller passes true. access.yml passes true after checking the justification
-// and the allowed values. It does not check pim-policy-settings.bicepparam.
+// and the allowed values. It does not check per-role policy rules.
 @allowed([true])
 param requestPolicyValidated bool
-
-// Policy objects are passed as configuration for traceability but are not
-// written to Azure PIM by this eligibility resource. Policy API automation is
-// a separate operation and must be implemented for live policy enforcement.
-param azureResourcePimPolicy object = {}
-param entraRolePimPolicy object = {}
-param groupPimPolicy object = {}
-param pimAssignmentDefaults object = {}
 
 resource eligibilityRequest 'Microsoft.Authorization/roleEligibilityScheduleRequests@2024-09-01-preview' = {
   name: requestName

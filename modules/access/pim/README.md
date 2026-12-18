@@ -211,7 +211,6 @@ PIM does **not** depend on any resource from the deployment plan.
 | `justification` | `PIM_JUSTIFICATION` | Required; the job fails if it is empty |
 | `requestPolicyValidated` | Set to `true` by the workflow | Guardrail: `@allowed([true])`, so a direct deployment without it is rejected |
 | `startDateTime` | Default `utcNow()` | Start of the eligibility |
-| `azureResourcePimPolicy`, `entraRolePimPolicy`, `groupPimPolicy`, `pimAssignmentDefaults` | Default `{}` | Accepted for traceability only; **not applied** to Azure |
 
 ## GitHub Environment variables
 
@@ -243,7 +242,6 @@ Secrets: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` (OIDC log
 | [pim.bicep](pim.bicep) | ✅ Used by `access.yml` |
 | [pimIdentity.bicep](pimIdentity.bicep) | ✅ Run once by a subscription Owner: the PIM identity |
 | [pimIdentitySubscriptionAccess.bicep](pimIdentitySubscriptionAccess.bicep) | ✅ Called by `pimIdentity.bicep`: role and role assignment |
-| [pim-policy-settings.bicepparam](pim-policy-settings.bicepparam) | 📝 Policy *intent* (Owner / User Access Administrator, Entra roles, PIM for Groups). **Not used by the workflow** and not written to Azure. |
 
 ---
 
@@ -251,7 +249,7 @@ Secrets: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` (OIDC log
 
 - **Re-runs:** the request name includes `startDateTime` (`utcNow()`), so `pim.bicep` itself always submits a **new** request. The workflow reads the live eligibility first: with `AdminAssign`, a user who is already eligible is reported as `Skipped`. Use `AdminExtend` or `AdminRenew` to change the end date. A direct deployment of `pim.bicep` has no such check and fails with `RoleAssignmentExists`.
 - **Role settings** (activation duration, MFA, approval, ticket info) are **not** configured by this module. They come from the PIM settings of the role in the subscription.
-- `pim.bicep` only deploys with `requestPolicyValidated=true`. `access.yml` sets it after checking the justification and the allowed values. It does not check the request against `pim-policy-settings.bicepparam`.
+- `pim.bicep` only deploys with `requestPolicyValidated=true`. `access.yml` sets it after checking the justification and the allowed values. It does not check per-role rules, such as a shorter maximum duration or a required ticket.
 
 ## Manual test
 
