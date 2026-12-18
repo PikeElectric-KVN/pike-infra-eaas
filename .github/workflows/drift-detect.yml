@@ -1,0 +1,104 @@
+name: PIKE Drift Detection
+
+# Drift detection as a service, adapted from Joel's Pike-Platform .github/workflows/drift-detect.yml (ADR-0010).
+#
+# What it does: compares what runs in Azure with what the PIKE modules and this GitHub Environment's variables
+# describe, for the resources selected in input.json, with `az deployment ... what-if`. It calls deploy.yml with
+# operation = drift - the same plan, variables, checks and modules as a deployment - and that mode never deploys,
+# imports images, assigns roles or requests access. It only reports; a person decides whether Azure or the code is
+# right (no automatic remediation: Joel's reference has none, and none is added here).
+#
+# Identity: the existing AZURE_CLIENT_ID / AZURE_TENANT_ID / AZURE_SUBSCRIPTION_ID secrets of the GitHub Environment.
+# When DRIFT_DETECTION.clientId is set, the read-only drift identity from modules/drift-detection is used instead
+# (Reader + What-If Operator, GitHub OIDC) and What-If runs with --validation-level ProviderNoRbac.
+#
+# Schedule: OFF until the repository variable DRIFT_DETECT_ENABLED is 'true' (then weekly, Mondays 04:00 UTC, from
+# the default branch). A manual run is always allowed: it only reads.
+#
+# Result: artifact PIKE-Drift-Report-<run id> (drift-report-<run id>.csv) and the run summary. Per resource: InSync,
+# Drift (with the changed properties), Missing, NotCompared (created only when missing, never re-applied), Unverifiable,
+# Failed or Skipped. The run fails when anything drifted, is missing or could not be checked. With the input
+# open-issue (manual run) or the repository variable DRIFT_DETECT_OPEN_ISSUE = 'true', the issue "PIKE drift detected"
+# is opened or updated when the check fails, and closed when a later check is clean.
+
+on:
+  schedule:
+    - cron: '0 4 * * 1'
+  workflow_dispatch:
+    inputs:
+      open-issue:
+        description: Open or update a GitHub issue when drift is found
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One drift check at a time; a running check is never cancelled by the next one.
+concurrency:
+  group: pike-drift-detect
+  cancel-in-progress: false
+
+jobs:
+  drift:
+    name: Drift check (What-If only)
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.DRIFT_DETECT_ENABLED == 'true' }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy.yml
+    with:
+      operation: drift
+    # deploy.yml reads the GitHub Environment secrets of its jobs; the repository secrets are passed on unchanged.
+    secrets: inherit
+
+  # One open issue, updated in place (as in Joel's reference): opened or commented on when the check fails, closed when a
+  # later check finds everything in sync again, so it never stays open after the drift is gone.
+  report:
+    name: Open, update or close the drift issue
+    needs: drift
+    if: ${{ always() && (needs.drift.result == 'failure' || needs.drift.result == 'success') && (inputs.open-issue || vars.DRIFT_DETECT_OPEN_ISSUE == 'true') }}
+    runs-on: [self-hosted, X64, Windows]
+    permissions:
+      issues: write
+    steps:
+      - name: Open, update or close the drift issue
+        uses: actions/github-script@v7
+        env:
+          DRIFT_RESULT: ${{ needs.drift.result }}
+          DRIFT_KEYS: ${{ needs.drift.outputs.drift-keys }}
+          FAILED_KEYS: ${{ needs.drift.outputs.failed-keys }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const title = 'PIKE drift detected';
+            const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+            const open = await github.paginate(github.rest.issues.listForRepo, { owner, repo, state: 'open', per_page: 100 });
+            const existing = open.find(i => !i.pull_request && i.title === title);
+            if (process.env.DRIFT_RESULT === 'success') {
+              if (!existing) { core.info('No drift and no open drift issue: nothing to do.'); return; }
+              await github.rest.issues.createComment({ owner, repo, issue_number: existing.number,
+                body: `Everything checked matches Azure again as of ${runUrl}. Closing.` });
+              await github.rest.issues.update({ owner, repo, issue_number: existing.number, state: 'closed', state_reason: 'completed' });
+              core.info(`Closed issue #${existing.number}.`);
+              return;
+            }
+            const list = s => String(s || '').split(',').map(k => k.trim()).filter(Boolean).map(k => `\`${k}\``).join(', ') || 'none';
+            const body = [
+              'The drift check found differences between Azure and the PIKE modules / GitHub Environment variables, or could not check everything.',
+              '',
+              `- Drifted or missing: ${list(process.env.DRIFT_KEYS)}`,
+              `- Failed or not checked: ${list(process.env.FAILED_KEYS)}`,
+              '',
+              `Run: ${runUrl}. The artifact PIKE-Drift-Report-${context.runId} lists every resource with the changed properties.`,
+              '',
+              'Nothing was changed in Azure. Per resource, decide whether Azure is right (update the GitHub Environment variables or the module)',
+              'or the code is right (run the deployment workflow).'
+            ].join('\n');
+            if (existing) {
+              await github.rest.issues.createComment({ owner, repo, issue_number: existing.number, body });
+              core.info(`Added the result to issue #${existing.number}.`);
+            } else {
+              const { data } = await github.rest.issues.create({ owner, repo, title, body });
+              core.info(`Opened issue #${data.number}.`);
+            }

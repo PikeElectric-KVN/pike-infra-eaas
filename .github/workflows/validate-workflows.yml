@@ -1,0 +1,250 @@
+name: Validate-Workflows
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validation (Bicep lint and zizmor)
+    runs-on: [self-hosted, X64, Windows]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Stage 1: Bicep installation
+      # Bicep is a standalone compiler; validation does not require Azure CLI or Azure login.
+      - name: "Stage 1 - Bicep installation"
+        id: bicep-setup
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $bicep = Join-Path $env:RUNNER_TEMP "bicep.exe"
+          Invoke-WebRequest -Uri "https://github.com/Azure/bicep/releases/latest/download/bicep-win-x64.exe" -OutFile $bicep
+          if (-not (Test-Path -LiteralPath $bicep)) { throw "Bicep CLI download failed." }
+          "BICEP_CLI_PATH=$bicep" | Add-Content $env:GITHUB_ENV
+          & $bicep --version
+          if ($LASTEXITCODE -ne 0) { throw "Bicep CLI verification failed." }
+
+      # Stage 2: Bicep lint
+      - name: "Stage 2 - Bicep lint (every .bicep file)"
+        id: bicep
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $reportDir = Join-Path $env:RUNNER_TEMP "pike-validation"
+          New-Item -ItemType Directory -Path $reportDir -Force | Out-Null
+          $results = [System.Collections.Generic.List[object]]::new()
+          $files = @(Get-ChildItem -Path . -Filter "*.bicep" -File -Recurse |
+            Where-Object { $_.FullName -notmatch '[\\/](\.git|\.bicep-cache)[\\/]' } |
+            Sort-Object FullName)
+
+          if (-not $env:BICEP_CLI_PATH -or -not (Test-Path -LiteralPath $env:BICEP_CLI_PATH)) {
+            $results.Add([pscustomobject]@{ File="(repository)"; Status="FAIL"; Severity="Error"; Code=""; Line=""; Finding="Bicep CLI was not installed. See Stage 1." })
+          } elseif ($files.Count -eq 0) {
+            $results.Add([pscustomobject]@{ File="(repository)"; Status="FAIL"; Severity="Error"; Code=""; Line=""; Finding="No Bicep files were found." })
+          } else {
+            foreach ($file in $files) {
+              $relativePath = [IO.Path]::GetRelativePath((Get-Location).Path, $file.FullName)
+              Write-Host "::group::Bicep lint: $relativePath"
+              # bicep lint writes diagnostics to the console; do not let stderr lines stop the step.
+              $ErrorActionPreference = "Continue"
+              $output = & $env:BICEP_CLI_PATH lint $file.FullName 2>&1
+              $exitCode = $LASTEXITCODE
+              $ErrorActionPreference = "Stop"
+              $diagnostics = @($output | ForEach-Object { "$_".Trim() } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+              $matched = 0
+              foreach ($diagnostic in $diagnostics) {
+                $severity = "Info"
+                if ($diagnostic -match '(?i)\b(error|failed)\b') { $severity = "Error" }
+                elseif ($diagnostic -match '(?i)\bwarning\b') { $severity = "Warning" }
+                # BCP codes for compiler errors; named rules (for example no-unused-params) for linter findings.
+                $code = ""
+                if ($diagnostic -match '\b(BCP\d+)\b') { $code = $Matches[1] }
+                elseif ($diagnostic -match '(?:Warning|Error|Info)\s+([a-z][a-z0-9-]+):') { $code = $Matches[1] }
+                $line = ""
+                if ($diagnostic -match '\((\d+),(\d+)\)') { $line = $Matches[1] }
+                elseif ($diagnostic -match ':(\d+):(\d+)') { $line = $Matches[1] }
+                if ($exitCode -ne 0 -and $severity -eq "Info") { $severity = "Error" }
+                $status = if ($severity -eq "Error") { "FAIL" } elseif ($severity -eq "Warning") { "WARNING" } else { "INFO" }
+                $results.Add([pscustomobject]@{ File=$relativePath; Status=$status; Severity=$severity; Code=$code; Line=$line; Finding=$diagnostic })
+                $matched++
+              }
+              if ($exitCode -ne 0 -and $matched -eq 0) {
+                $results.Add([pscustomobject]@{ File=$relativePath; Status="FAIL"; Severity="Error"; Code=""; Line=""; Finding="Bicep lint failed with exit code $exitCode and returned no diagnostic text." })
+              } elseif ($exitCode -eq 0 -and $matched -eq 0) {
+                $results.Add([pscustomobject]@{ File=$relativePath; Status="PASS"; Severity="None"; Code=""; Line=""; Finding="No lint findings." })
+              }
+              Write-Host "::endgroup::"
+            }
+          }
+
+          $results | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $reportDir "bicep-findings.json") -Encoding UTF8
+          $failed = @($results | Where-Object Status -eq "FAIL").Count
+          Write-Host "Bicep lint completed for $($files.Count) file(s); error findings: $failed."
+          if ($failed -gt 0) { Write-Warning "Bicep findings were recorded. Continuing to the remaining stages." }
+
+      # Stage 3: zizmor validation
+      - name: "Stage 3 - zizmor validation (workflow files)"
+        id: zizmor
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $reportDir = Join-Path $env:RUNNER_TEMP "pike-validation"
+          New-Item -ItemType Directory -Path $reportDir -Force | Out-Null
+          $jsonPath = Join-Path $reportDir "zizmor.json"
+          $metaPath = Join-Path $reportDir "zizmor-meta.txt"
+          try {
+            $release = Invoke-RestMethod -Uri "https://api.github.com/repos/zizmorcore/zizmor/releases/latest" -Headers @{
+              Accept = "application/vnd.github+json"
+              "User-Agent" = "PIKE-validation"
+            }
+            $asset = $release.assets | Where-Object { $_.name -eq "zizmor-x86_64-pc-windows-msvc.zip" } | Select-Object -First 1
+            if ($null -eq $asset) { throw "Windows x64 zizmor release asset not found." }
+            $zip = Join-Path $env:RUNNER_TEMP "zizmor.zip"
+            $dest = Join-Path $env:RUNNER_TEMP "zizmor"
+            Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $zip
+            if (Test-Path $dest) { Remove-Item $dest -Recurse -Force }
+            Expand-Archive -Path $zip -DestinationPath $dest -Force
+            $exe = Get-ChildItem $dest -Filter "zizmor.exe" -Recurse -File | Select-Object -First 1
+            if ($null -eq $exe) { throw "zizmor.exe was not found in the downloaded archive." }
+            # Findings are written to JSON but do not make the scan step fail.
+            # Real scanner/runtime errors still return a non-zero exit code.
+            $result = & $exe.FullName --no-exit-codes --format=json-v1 .github/workflows 2> (Join-Path $reportDir "zizmor-stderr.txt")
+            $code = $LASTEXITCODE
+            $result | Out-File $jsonPath -Encoding utf8
+            "ExitCode=$code" | Set-Content $metaPath
+            "Version=$($release.tag_name)" | Add-Content $metaPath
+            if ($code -ne 0) { throw "zizmor execution failed with exit code $code." }
+          } catch {
+            if (-not (Test-Path $jsonPath)) { "[]" | Set-Content $jsonPath -Encoding UTF8 }
+            "ExitCode=1" | Set-Content $metaPath
+            throw
+          }
+
+      # Stage 4: CSV for zizmor
+      - name: "Stage 4 - Generate zizmor CSV (pike-yaml-validation.csv)"
+        id: yaml-csv
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dir = Join-Path $env:RUNNER_TEMP "pike-validation"
+          New-Item -ItemType Directory -Path $dir -Force | Out-Null
+          $yamlRows = [System.Collections.Generic.List[object]]::new()
+
+          $zPath = Join-Path $dir "zizmor.json"
+          $zFindings = @()
+          $zParseOk = $false
+          if (Test-Path $zPath) {
+            try {
+              $zFindings = @(Get-Content $zPath -Raw | ConvertFrom-Json -ErrorAction Stop)
+              $zParseOk = $true
+            } catch {
+              $yamlRows.Add([pscustomobject]@{ Tool="zizmor"; Status="ERROR"; Severity=""; WorkflowFile=""; Line=""; Finding="Could not parse zizmor JSON: $($_.Exception.Message)" })
+            }
+          }
+
+          if ($zParseOk -and $zFindings.Count -gt 0) {
+            foreach ($finding in $zFindings) {
+              $locations = @($finding.locations)
+              if ($locations.Count -eq 0) {
+                $yamlRows.Add([pscustomobject]@{
+                  Tool="zizmor"; Status="FINDING"; Severity=[string]$finding.determinations.severity
+                  WorkflowFile=""; Line=""
+                  Finding=("Audit: " + [string]$finding.ident + " | " + [string]$finding.desc)
+                })
+                continue
+              }
+              foreach ($location in $locations) {
+                $file = [string]$location.symbolic.key.Local.verbatim_path
+                $row = $location.concrete.location.start_point.row
+                $line = if ($null -ne $row) { [int]$row + 1 } else { "" }
+                $yamlRows.Add([pscustomobject]@{
+                  Tool="zizmor"; Status="FINDING"; Severity=[string]$finding.determinations.severity
+                  WorkflowFile=$file; Line=$line
+                  Finding=("Audit: " + [string]$finding.ident + " | " + [string]$finding.desc + " | " + [string]$finding.url)
+                })
+              }
+            }
+          } elseif ($zParseOk) {
+            $yamlRows.Add([pscustomobject]@{ Tool="zizmor"; Status="PASS"; Severity=""; WorkflowFile=""; Line=""; Finding="No workflow findings detected." })
+          } elseif (-not (Test-Path $zPath)) {
+            $yamlRows.Add([pscustomobject]@{ Tool="zizmor"; Status="NOT RUN"; Severity=""; WorkflowFile=""; Line=""; Finding="zizmor did not produce a report." })
+          }
+
+          $yamlCsv = Join-Path (Get-Location) "pike-yaml-validation.csv"
+          $yamlRows.ToArray() | Export-Csv -LiteralPath $yamlCsv -NoTypeInformation -Encoding utf8
+          Write-Host "Created zizmor report: $yamlCsv ($($yamlRows.Count) rows)"
+
+      # Stage 5: CSV for Bicep lint
+      - name: "Stage 5 - Generate Bicep lint CSV (pike-bicep-validation.csv)"
+        id: bicep-csv
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dir = Join-Path $env:RUNNER_TEMP "pike-validation"
+          New-Item -ItemType Directory -Path $dir -Force | Out-Null
+          $bicepRows = [System.Collections.Generic.List[object]]::new()
+          $bicepPath = Join-Path $dir "bicep-findings.json"
+          if (Test-Path $bicepPath) {
+            foreach ($finding in @(Get-Content $bicepPath -Raw | ConvertFrom-Json)) {
+              $bicepRows.Add([pscustomobject]@{
+                BicepFile=$finding.File; Status=$finding.Status; Severity=$finding.Severity
+                RuleCode=$finding.Code; Line=$finding.Line; Finding=$finding.Finding
+              })
+            }
+          } else {
+            $bicepRows.Add([pscustomobject]@{ BicepFile="(repository)"; Status="NOT RUN"; Severity=""; RuleCode=""; Line=""; Finding="Bicep lint did not produce findings." })
+          }
+
+          $bicepCsv = Join-Path (Get-Location) "pike-bicep-validation.csv"
+          $bicepRows.ToArray() | Export-Csv -LiteralPath $bicepCsv -NoTypeInformation -Encoding utf8
+          Write-Host "Created Bicep lint report: $bicepCsv ($($bicepRows.Count) rows)"
+
+      # Stage 6: convert the reports to a GitHub artifact
+      - name: "Stage 6 - Convert reports to artifact"
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PIKE-Validation-CSV-${{ github.run_id }}
+          path: |
+            pike-yaml-validation.csv
+            pike-bicep-validation.csv
+          if-no-files-found: warn
+          retention-days: 30
+
+      # Stage 7: summary
+      - name: "Stage 7 - Summary (non-blocking)"
+        if: always()
+        shell: pwsh
+        run: |
+          $failed = @()
+          foreach ($step in @(
+            @{ Name="Stage 1 - Bicep installation"; Outcome="${{ steps.bicep-setup.outcome }}" },
+            @{ Name="Stage 2 - Bicep lint"; Outcome="${{ steps.bicep.outcome }}" },
+            @{ Name="Stage 3 - zizmor validation"; Outcome="${{ steps.zizmor.outcome }}" },
+            @{ Name="Stage 4 - zizmor CSV"; Outcome="${{ steps.yaml-csv.outcome }}" },
+            @{ Name="Stage 5 - Bicep lint CSV"; Outcome="${{ steps.bicep-csv.outcome }}" }
+          )) {
+            if ($step.Outcome -ne "success") { $failed += "$($step.Name): $($step.Outcome)" }
+          }
+
+          if ($failed.Count -gt 0) {
+            Write-Warning "One or more stages reported errors:"
+            $failed | ForEach-Object { Write-Warning $_ }
+            Write-Host "The job continued and attempted to generate and upload the reports."
+          } else {
+            Write-Host "All stages completed successfully."
+          }
+          Write-Host "Validation findings are informational and do not block this workflow."

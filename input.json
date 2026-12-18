@@ -1,0 +1,64 @@
+{
+  "environment": "dev",
+  "target": {
+    "workload": "shared-infra",
+    "system": "sap",
+    "purpose": "app",
+    "location": "eastus"
+  },
+  "resourceTargets": {
+    "resourceGroup": "no",
+    "networkSecurityGroup": "no",
+    "routeTable": "no",
+    "natGateway": "no",
+    "virtualNetwork": "no",
+    "subnet": "no",
+    "applicationGatewaySubnet": "no",
+    "loadBalancer": "no",
+    "applicationGateway": "no",
+    "keyVault": "no",
+    "storageAccount": "no",
+    "sqlDatabase": "no",
+    "openAi": "no",
+    "vmWindows": "no",
+    "vmLinux": "no",
+    "vmWindowsSql": "no",
+    "postgresql": "no",
+    "appService": "no",
+    "logAnalyticsWorkspace": "no",
+    "applicationInsights": "no",
+    "serviceBus": "no",
+    "dataFactory": "no",
+    "databricks": "no",
+    "eventGrid": "no",
+    "redis": "no",
+    "containerRegistry": "no",
+    "containerAppsEnvironment": "no",
+    "containerAppPostgresql": "no",
+    "containerAppBackend": "no",
+    "containerAppFrontend": "no",
+    "containerAppRuntime": "no",
+    "bastion": "no",
+    "logicApp": "no",
+    "dataLake": "no",
+    "communicationServices": "no",
+    "powerBiEmbedded": "no",
+    "fabricCapacity": "no",
+    "aks": "no",
+    "functionApp": "no",
+    "monitorAlerts": "yes",
+    "driftDetection": "no",
+    "VM_Backup": "no",
+    "azureFrontDoor": "no"
+  },
+  "accessRequests": {
+    "rbac": {
+      "request": "no",
+      "requestorEmail": "SKumarMunis-Hex-adm@pike.com"
+    },
+    "pim": {
+      "request": "no",
+      "requestorEmail": "SKumarMunis-Hex-adm@pike.com"
+    }
+  }
+}
