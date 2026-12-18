@@ -46,7 +46,7 @@
     "fabricCapacity": "no",
     "aks": "no",
     "functionApp": "no",
-    "monitorAlerts": "yes",
+    "monitorAlerts": "no",
     "driftDetection": "no",
     "VM_Backup": "no",
     "azureFrontDoor": "no"
